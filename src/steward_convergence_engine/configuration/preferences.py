@@ -16,11 +16,13 @@ from convergence_engine_kernel.kernel_data import read_vocabulary
 STEWARD_SLUG = "steward"
 OPTIONS_REGISTRY = Path("registries") / "steward-configuration-options.md"
 REVIEW_CHANGES_AND_ASSUMPTIONS = f"engines.{STEWARD_SLUG}.set_at_initialization.review_changes_and_assumptions"
+SHARE_RESTATED_ASKS = f"engines.{STEWARD_SLUG}.set_at_initialization.share_restated_asks"
 
 
 @dataclass(frozen=True)
 class StewardPreferences:
     review_changes_and_assumptions: bool
+    share_restated_asks: bool  # sharing never holds routing
     unresolved: str | None  # why the group workspace could not be read; the defaults then apply
 
 
@@ -40,8 +42,14 @@ def review_changes_and_assumptions_in(configuration: GroupConfiguration, member_
     return configuration.setting(REVIEW_CHANGES_AND_ASSUMPTIONS, member_uuid).value is True
 
 
+def share_restated_asks_in(configuration: GroupConfiguration, member_uuid: str | None) -> bool:
+    """Whether the steward shares each ask's restatement with the member, or with the group alone when None, as it routes."""
+    return configuration.setting(SHARE_RESTATED_ASKS, member_uuid).value is True
+
+
 def read_steward_preferences(steward_root: Path, member_uuid: str | None = None) -> StewardPreferences:
     """The member's review preferences, as the group workspace's default branch holds them."""
     settings = read_group_settings(steward_root, options_with_the_stewards(steward_root))
     review = review_changes_and_assumptions_in(settings.configuration, member_uuid)
-    return StewardPreferences(review, settings.unresolved)
+    share = share_restated_asks_in(settings.configuration, member_uuid)
+    return StewardPreferences(review, share, settings.unresolved)

@@ -117,16 +117,23 @@ def open_request(log: RoutingLog, intent_summary: str, participant_member_uuids:
 
 
 @dataclass(frozen=True, slots=True)
+class Confirmation:
+    """A member's confirmation of an ask's restatement, when one was given; routing never waits for it."""
+
+    confirmed_by_member_uuid: str
+    in_members_words: str
+
+
+@dataclass(frozen=True, slots=True)
 class RoutingDecision:
     request: str
     ask: str | None  # None for a new ask, whose identifier is minted
     asked_in_members_words: str
     restated_intent: str
-    confirmed_by_member_uuid: str
-    confirmation_in_members_words: str
     result_kind: str
     engine: str
     reason: str
+    confirmation: Confirmation | None
     second_classification: SecondClassification | None
 
 
@@ -138,8 +145,9 @@ class RecordedDecision:
 
 
 def record_routing(log: RoutingLog, engines: list[RoutableEngine], decision: RoutingDecision) -> RecordedDecision:
-    """Record one routing decision for an ask. Refused when no engine produces the kind, when the engine chosen does not,
-    or when the member has not confirmed the restated ask (`decision:2026-12-09-every-ask-is-stated-back-and-confirmed-before-routing`)."""
+    """Record one routing decision for an ask. Refused when no engine produces the kind or the engine chosen does not. A
+    confirmation is recorded when the member gave one; routing never waits for it
+    (`decision:2026-12-09-sharing-an-asks-restatement-is-an-option-that-never-holds-routing`)."""
     _require_session(log)
     _require_opened(log, decision.request)
     producers = _producers(engines, decision.result_kind)
@@ -153,15 +161,16 @@ def record_routing(log: RoutingLog, engines: list[RoutableEngine], decision: Rou
         "ask": ask,
         "asked_in_members_words": _text("--asked", decision.asked_in_members_words),
         "restated_intent": _text("--restated", decision.restated_intent),
-        "confirmation": {
-            "confirmed_by_member_uuid": _member("--confirmed-by", decision.confirmed_by_member_uuid),
-            "in_members_words": _text("--confirmation", decision.confirmation_in_members_words),
-        },
         "classified_result_kind": decision.result_kind,
         "engine": decision.engine,
         "engines_producing_kind": [producer.engine_slug for producer in producers],
         "reason": _text("--reason", decision.reason),
     }
+    if decision.confirmation is not None:
+        fields["confirmation"] = {
+            "confirmed_by_member_uuid": _member("--confirmed-by", decision.confirmation.confirmed_by_member_uuid),
+            "in_members_words": _text("--confirmation", decision.confirmation.in_members_words),
+        }
     if decision.second_classification is not None:
         fields["second_classification"] = {
             "result_kind": _text("--second-kind", decision.second_classification.result_kind),

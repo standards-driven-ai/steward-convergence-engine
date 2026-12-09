@@ -45,4 +45,4 @@ This engine's Decisions: rulings on how its discipline is practised. What every 
 | `decision:2026-11-25-a-change-needed-elsewhere-reaches-its-repository-through-the-steward` | A change needed in another repository reaches it through the steward |
 | `decision:2026-12-03-installing-engines-never-leaves-one-unusable` | Installing engines never leaves one unusable, and standards come as defaults or a guided selection |
 | `decision:2026-12-09-the-steward-routes-automatically-and-reports-each-route` | The steward routes automatically from the first and reports each route so it can be corrected |
-| `decision:2026-12-09-every-ask-is-stated-back-and-confirmed-before-routing` | Every ask is stated back to the requester and confirmed before it is routed |
+| `decision:2026-12-09-sharing-an-asks-restatement-is-an-option-that-never-holds-routing` | Sharing an ask's restatement with the member is an option, off by default, and never holds routing |

@@ -25,6 +25,7 @@ from steward_convergence_engine.routing.group_workspace import (
     request_log_root,
 )
 from steward_convergence_engine.routing.operations import (
+    Confirmation,
     NoEngineProducesKind,
     RoutingCorrection,
     RoutingDecision,
@@ -120,17 +121,17 @@ def decision(
     engine: str = "software-product",
     ask: str | None = None,
     second_classification: SecondClassification | None = None,
+    confirmation: Confirmation | None = None,
 ) -> RoutingDecision:
     return RoutingDecision(
         request,
         ask,
         "Let people book a table online",
         "Diners can reserve a table without calling",
-        MEMBER,
-        "Yes, that's it",
         result_kind,
         engine,
         "A new capability for diners: a use case first",
+        confirmation,
         second_classification,
     )
 
@@ -219,12 +220,13 @@ def test_an_incomplete_request_is_refused(log: RoutingLog, summary: str, partici
         open_request(log, summary, participants, conversation)
 
 
-def test_a_routing_decision_records_the_ask_its_confirmation_and_the_engines_producing_its_kind(
+def test_a_routing_decision_records_the_ask_a_given_confirmation_and_the_engines_producing_its_kind(
     log: RoutingLog, engines: list[RoutableEngine]
 ) -> None:
     request = open_request(log, "Online table booking", [MEMBER], "here")
     second = SecondClassification("technical-design", "closed-question service")
-    recorded = record_routing(log, engines, decision(request, second_classification=second))
+    confirmed = Confirmation(MEMBER, "Yes, that's it")
+    recorded = record_routing(log, engines, decision(request, second_classification=second, confirmation=confirmed))
     fields = read_events(log.log_root, request)[-1].fields
     assert fields["event_kind"] == ROUTING_DECISION
     assert fields["ask"] == recorded.ask
@@ -242,6 +244,7 @@ def test_routing_a_different_kind_records_a_different_engine(log: RoutingLog, en
     fields = read_events(log.log_root, request)[-1].fields
     assert (fields["ask"], fields["engine"], fields["engines_producing_kind"]) == ("booking-design", "software-design", ["software-design"])
     assert "second_classification" not in fields
+    assert "confirmation" not in fields  # routing never waits for one
 
 
 def test_a_kind_no_engine_produces_is_refused_for_the_member(log: RoutingLog, engines: list[RoutableEngine]) -> None:
@@ -260,15 +263,15 @@ def test_an_engine_that_does_not_produce_the_kind_is_refused(log: RoutingLog, en
 @pytest.mark.parametrize(
     ("change", "message"),
     [
-        (lambda routed: replace(routed, confirmation_in_members_words="  "), "--confirmation"),
-        (lambda routed: replace(routed, confirmed_by_member_uuid="the member"), "--confirmed-by"),
+        (lambda routed: replace(routed, confirmation=Confirmation(MEMBER, "  ")), "--confirmation"),
+        (lambda routed: replace(routed, confirmation=Confirmation("the member", "Yes")), "--confirmed-by"),
         (lambda routed: replace(routed, restated_intent=""), "--restated"),
         (lambda routed: replace(routed, asked_in_members_words=""), "--asked"),
         (lambda routed: replace(routed, reason=""), "--reason"),
         (lambda routed: replace(routed, ask="Not An Identifier"), "ask"),
     ],
 )
-def test_a_decision_without_a_confirmed_restatement_is_refused(
+def test_an_incomplete_decision_is_refused(
     log: RoutingLog, engines: list[RoutableEngine], change: Callable[[RoutingDecision], RoutingDecision], message: str
 ) -> None:
     request = open_request(log, "Booking", [MEMBER], "here")
@@ -379,8 +382,8 @@ def test_the_command_line_opens_records_corrects_and_hints(
     assert "software-product: use-case" in capsys.readouterr().out
     assert run([*common, "open", "--summary", "Booking", "--participant", MEMBER, "--conversation", "here"], environment) == 0
     request = capsys.readouterr().out.split()[2]
-    record = [*common, "record", "--request", request, "--asked", "Book a table", "--restated", "Reserve a table", "--confirmed-by", MEMBER]
-    record += ["--confirmation", "Yes", "--engine", "software-product", "--reason", "A new capability"]
+    record = [*common, "record", "--request", request, "--asked", "Book a table", "--restated", "Reserve a table"]
+    record += ["--engine", "software-product", "--reason", "A new capability"]
     assert run([*record, "--result-kind", "use-case"], environment) == 0
     routed = capsys.readouterr().out
     assert "to software-product" in routed and "report it to the member" in routed
@@ -399,11 +402,14 @@ def test_the_command_line_exits_three_for_a_kind_no_engine_produces_and_two_when
     environment = {GROUP_WORKSPACE_VARIABLE: WORKSPACE}
     run([*common, "open", "--summary", "Booking", "--participant", MEMBER, "--conversation", "here"], environment)
     request = capsys.readouterr().out.split()[2]
-    record = [*common, "record", "--request", request, "--asked", "a", "--restated", "b", "--confirmed-by", MEMBER, "--confirmation", "Yes"]
+    record = [*common, "record", "--request", request, "--asked", "a", "--restated", "b"]
     record += ["--engine", "software-product", "--reason", "r"]
     assert run([*record, "--result-kind", "brochure"], environment) == cli.EXIT_NO_ENGINE
     assert "no catalogued engine produces `brochure`" in capsys.readouterr().err
     assert run([*record, "--result-kind", "use-case", "--second-kind", "use-case"], environment) == cli.EXIT_REFUSED
+    assert run([*record, "--result-kind", "use-case", "--confirmed-by", MEMBER], environment) == cli.EXIT_REFUSED
+    assert "--confirmed-by and --confirmation together" in capsys.readouterr().err
+    assert run([*record, "--result-kind", "use-case", "--confirmed-by", MEMBER, "--confirmation", "Yes"], environment) == 0
     assert run([*common, "open", "--summary", "B", "--participant", MEMBER, "--conversation", "here"], {}) == cli.EXIT_REFUSED
     assert "does not route" in capsys.readouterr().err
 

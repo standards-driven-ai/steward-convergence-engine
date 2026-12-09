@@ -22,6 +22,7 @@ from steward_convergence_engine.routing.catalog import routable_engines
 from steward_convergence_engine.routing.group_workspace import request_log_root
 from steward_convergence_engine.routing.operations import (
     HARNESS_COMMANDS,
+    Confirmation,
     NoEngineProducesKind,
     RoutingCorrection,
     RoutingDecision,
@@ -56,8 +57,8 @@ def _parser() -> argparse.ArgumentParser:
     record.add_argument("--ask", default=None, help="the ask's identifier when it was routed before (default: a new ask)")
     record.add_argument("--asked", required=True, help="the ask in the member's own words")
     record.add_argument("--restated", required=True, help="the ask restated as intent, as stated back to the member")
-    record.add_argument("--confirmed-by", required=True, help="the member_uuid of the member who confirmed the restatement")
-    record.add_argument("--confirmation", required=True, help="the member's confirmation, in their words")
+    record.add_argument("--confirmed-by", default=None, help="when the member confirmed the restatement: their member_uuid")
+    record.add_argument("--confirmation", default=None, help="when the member confirmed the restatement: their words")
     record.add_argument("--result-kind", required=True, help="the result kind the ask was classified to")
     record.add_argument("--engine", required=True, help="the slug of the engine chosen")
     record.add_argument("--reason", required=True, help="why this kind and this engine")
@@ -96,25 +97,28 @@ def main(
                 kinds = ", ".join(engine.produced_result_kinds) or "(none)"
                 print(f"{engine.engine_slug}: {kinds}  [{engine.repository} at {engine.commit[:12]}]")
             return 0
-        if arguments.command == "record" and (arguments.second_kind is None) != (arguments.second_classifier is None):
-            print("steward-route: give --second-kind and --second-classifier together", file=sys.stderr)
-            return EXIT_REFUSED
+        if arguments.command == "record":
+            for paired in (("second_kind", "second_classifier"), ("confirmed_by", "confirmation")):
+                if (getattr(arguments, paired[0]) is None) != (getattr(arguments, paired[1]) is None):
+                    flags = " and ".join(f"--{name.replace('_', '-')}" for name in paired)
+                    print(f"steward-route: give {flags} together", file=sys.stderr)
+                    return EXIT_REFUSED
         log = RoutingLog(request_log_root(arguments.steward_root.resolve(), environment), arguments.session_id, now, mint)
         if arguments.command == "open":
             request = open_request(log, arguments.summary, arguments.participant, arguments.conversation)
             print(f"opened request {request} in {log.log_root}")
         elif arguments.command == "record":
             second = SecondClassification(arguments.second_kind, arguments.second_classifier) if arguments.second_kind else None
+            confirmation = Confirmation(arguments.confirmed_by, arguments.confirmation) if arguments.confirmed_by else None
             decision = RoutingDecision(
                 arguments.request,
                 arguments.ask,
                 arguments.asked,
                 arguments.restated,
-                arguments.confirmed_by,
-                arguments.confirmation,
                 arguments.result_kind,
                 arguments.engine,
                 arguments.reason,
+                confirmation,
                 second,
             )
             recorded = record_routing(log, engines, decision)

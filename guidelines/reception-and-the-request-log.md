@@ -26,7 +26,7 @@ How every inbound message from a person is placed in a request, and how the requ
 - **Reception asks the member** before adding to a request with no binding when the closed questions disagree or are unsure, and before anything that would amend or cancel work in flight. The question is about the need, in the member's words.
 - **Reception never** authorizes (the tools check grants and assurance, `guideline:channels-identity-and-presentation` § Channels and Identity), amends an ask, or drops a message. A message nobody confirms stays in the log as unplaced, shown to that member until placed.
 - **Every placement is announced and can be undone.** A corrected placement is recorded locally, as a misroute is (`guideline:routing` § Misroutes and What Is Sent).
-- Each ask is stated back to the member and confirmed before it is routed, in every channel (`guideline:routing` § Asks).
+- Sharing an ask's restatement with the member is the member's option, and never holds routing (`guideline:routing` § Asks).
 - Until the interface exists, the member speaks to a steward session in the harness, and that session performs reception through the tools: there the first reader is a model, and the closed questions and the announcement are the guard.
 
 ## The Request Log

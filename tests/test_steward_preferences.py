@@ -11,9 +11,11 @@ from convergence_engine_kernel.group_configuration.settings import GroupConfigur
 
 from steward_convergence_engine.configuration.preferences import (
     REVIEW_CHANGES_AND_ASSUMPTIONS,
+    SHARE_RESTATED_ASKS,
     options_with_the_stewards,
     read_steward_preferences,
     review_changes_and_assumptions_in,
+    share_restated_asks_in,
 )
 
 STEWARD_ROOT = Path(__file__).resolve().parents[1]
@@ -31,12 +33,22 @@ def test_the_stewards_options_join_the_kernels_with_their_registered_defaults() 
     assert options[REVIEW_CHANGES_AND_ASSUMPTIONS].tier == options["set_at_initialization.ratification"].tier
 
 
-def test_stating_requests_back_is_not_an_option() -> None:
+def test_sharing_restated_asks_is_a_first_tier_option_off_by_default() -> None:
     options = options_with_the_stewards(STEWARD_ROOT)
-    assert not any(key.endswith("restate_requests") for key in options)
+    assert options[SHARE_RESTATED_ASKS].default is False
+    assert options[SHARE_RESTATED_ASKS].tier == options["set_at_initialization.ratification"].tier
+    assert share_restated_asks_in(configuration({}), None) is False
 
 
-def test_a_configuration_that_still_sets_restate_requests_is_refused() -> None:
+def test_a_configuration_setting_sharing_is_accepted_and_a_member_may_differ_from_the_group() -> None:
+    member_settings = {"engines": {"steward": {"set_at_initialization": {"share_restated_asks": False}}}}
+    group = {"engines": {"steward": {"set_at_initialization": {"share_restated_asks": True}}}, "members": {MEMBER: member_settings}}
+    files = {GROUP_CONFIGURATION_FILE: group}
+    assert share_restated_asks_in(configuration(files), None) is True
+    assert share_restated_asks_in(configuration(files), MEMBER) is False
+
+
+def test_the_retired_restate_requests_key_is_refused() -> None:
     files = {GROUP_CONFIGURATION_FILE: {"engines": {"steward": {"set_at_initialization": {"restate_requests": False}}}}}
     with pytest.raises(MalformedRecord):
         configuration(files)
@@ -69,5 +81,5 @@ def test_an_unreadable_group_workspace_falls_back_to_the_defaults_and_says_why(t
         (STEWARD_ROOT / "registries" / "steward-configuration-options.md").read_text(encoding="utf-8"), encoding="utf-8"
     )
     preferences = read_steward_preferences(tmp_path)
-    assert preferences.review_changes_and_assumptions is True
+    assert (preferences.review_changes_and_assumptions, preferences.share_restated_asks) == (True, False)
     assert preferences.unresolved
