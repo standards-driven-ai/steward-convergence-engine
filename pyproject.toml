@@ -54,4 +54,4 @@ exclude-newer = "2026-11-11T00:00:00Z"
 
 [tool.uv.sources]
 # The kernel, pinned at one commit. uv.lock records it; change it only through a kernel pin update.
-convergence-engine-kernel = { git = "https://github.com/standards-driven-ai/convergence-engine-kernel.git", rev = "9ee3324761b3ba2c1aac9cb47848f4238f87ff20" }
+convergence-engine-kernel = { git = "https://github.com/standards-driven-ai/convergence-engine-kernel.git", rev = "5c0423750d0105574997bbfb8479ee4400217c5e" }
