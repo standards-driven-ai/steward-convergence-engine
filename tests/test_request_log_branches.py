@@ -131,10 +131,18 @@ def test_two_hosts_records_on_one_requests_branch_merge_without_conflict(workspa
         take_hold(log_root, REQUEST, session, host, lambda: NOW, minted.__next__, commit_records)
         write_and_commit(side, f"request-log/events/{REQUEST}/{next(minted)}.yaml", f"host: {host}\n")
         queue = DirectoryQueue(log_root / "message-queue")
-        stored = queue.append_message(StreamAddress(REQUEST, "software-design", TO_ENGINE), next(minted), lambda sequence: f"{sequence}\n")
-        queue.add_acknowledgement(StreamAddress(REQUEST, "software-design", TO_STEWARD), next(minted), "outcome: acted-on\n")
-        commit_records([log_root / "message-queue"], f"Request log: messages from {host}")
-        assert stored.sequence == 1
+        message_uuid = next(minted)
+        written = [
+            queue.append_message(StreamAddress(REQUEST, "software-design", TO_ENGINE), message_uuid, f"{host}\n"),
+            queue.add_acknowledgement(
+                StreamAddress(REQUEST, "software-design", TO_STEWARD),
+                "0190b8a0-0000-7000-9000-000000000099",
+                next(minted),
+                "outcome: acted-on\n",
+            ),
+        ]
+        commit_records(written, f"Request log: messages from {host}")
+        assert written[0].name == f"{message_uuid}.md"
         sides.append(side)
     first = sides[0]
     git(first.worktree, "fetch", "-q", str(second_host), first.branch)

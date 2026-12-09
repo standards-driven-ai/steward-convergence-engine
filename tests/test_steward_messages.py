@@ -14,7 +14,7 @@ import pytest
 import yaml
 from convergence_engine_kernel.discovery import cache
 from convergence_engine_kernel.discovery.manifest import EngineManifest
-from convergence_engine_kernel.errors import InvalidArgument
+from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter
 from convergence_engine_kernel.grants.workspaces import WORKSPACE_DIRECTORY_VARIABLE
 from convergence_engine_kernel.machine_settings import mint_host_uuid
@@ -120,8 +120,14 @@ def holder_event(log_root: Path, epoch: int) -> Path:
     return path
 
 
+def acknowledgement_path(log_root: Path, message_uuid: str) -> Path:
+    """The one acknowledgement of a message, named by the message's UUID and then its own."""
+    [path] = (log_root / QUEUE / REQUEST / ENGINE / TO_STEWARD / ACKNOWLEDGEMENTS).glob(f"{message_uuid}-*.yaml")
+    return path
+
+
 def acknowledgement(log_root: Path, message_uuid: str) -> dict[str, Any]:
-    path = log_root / QUEUE / REQUEST / ENGINE / TO_STEWARD / ACKNOWLEDGEMENTS / f"{message_uuid}.yaml"
+    path = acknowledgement_path(log_root, message_uuid)
     loaded: dict[str, Any] = yaml.safe_load(path.read_text(encoding="utf-8"))
     return loaded
 
@@ -252,10 +258,10 @@ def test_each_write_is_committed_as_it_is_made(log_root: Path) -> None:
     stream = log_root / QUEUE / REQUEST / ENGINE
     sent = sorted((stream / TO_ENGINE / MESSAGES).iterdir())
     assert [paths for paths, _ in queue_commits] == [
-        [stream / TO_STEWARD / ACKNOWLEDGEMENTS / f"{PASSED_READY}.yaml"],
+        [acknowledgement_path(log_root, PASSED_READY)],
         [sent[0]],
         [sent[1]],
-        [stream / TO_STEWARD / ACKNOWLEDGEMENTS / f"{FAILED_NEED}.yaml"],
+        [acknowledgement_path(log_root, FAILED_NEED)],
     ]
     assert all(path.is_file() for paths, _ in queue_commits for path in paths)
     messages = [message.removesuffix(f" for request {REQUEST}") for _, message in queue_commits]
@@ -278,7 +284,7 @@ def test_a_passed_message_is_routable_and_a_failed_one_is_asked_back(log_root: P
     mail = read_engine_mail(holding(log_root))
     assert [message.stored.message_uuid for message in mail.routable] == [PASSED_READY]
     assert [message.stored.message_uuid for message in mail.ask_back] == [FAILED_NEED]
-    assert mail.rejected == [] and mail.gaps == {}
+    assert mail.rejected == []
     assert mail.routable[0].header["kind"] == "ready" and mail.routable[0].body == "Ready on design/logo."
 
 
@@ -299,18 +305,17 @@ def test_acknowledging_needs_a_note_and_a_message_that_exists(log_root: Path) ->
         acknowledge(steward, ENGINE, "0190b8a0-0000-7000-9000-000000000999", ACTED_ON, "done")
 
 
-def write_engine_message(log_root: Path, sequence: int, message_uuid: str, text: str) -> None:
+def write_engine_message(log_root: Path, message_uuid: str, text: str) -> None:
     directory = log_root / QUEUE / REQUEST / ENGINE / TO_STEWARD / MESSAGES
-    (directory / f"{sequence:06d}-{message_uuid}.md").write_text(text, encoding="utf-8")
+    (directory / f"{message_uuid}.md").write_text(text, encoding="utf-8")
 
 
-def engine_text(sequence: int, message_uuid: str, **changes: object) -> str:
+def engine_text(message_uuid: str, **changes: object) -> str:
     fields: dict[str, object] = {
         "message_uuid": message_uuid,
         "request": REQUEST,
         "engine": ENGINE,
         "direction": TO_STEWARD,
-        "sequence": sequence,
         "kind": "blocked",
         "framing_check": "passed",
     } | changes
@@ -318,10 +323,10 @@ def engine_text(sequence: int, message_uuid: str, **changes: object) -> str:
 
 
 def test_unreadable_mail_is_rejected_where_the_engine_sees_it(log_root: Path) -> None:
-    for sequence, number, changes in ((3, 1, {"kind": "cancel"}), (4, 2, {"engine": "other"}), (5, 3, {"framing_check": None})):
+    for number, changes in ((1, {"kind": "cancel"}), (2, {"engine": "other"}), (3, {"framing_check": None})):
         uuid = f"0190b8a0-0000-7000-a000-{number:012d}"
-        write_engine_message(log_root, sequence, uuid, engine_text(sequence, uuid, **changes))
-    write_engine_message(log_root, 6, "0190b8a0-0000-7000-a000-000000000004", "no header\n")
+        write_engine_message(log_root, uuid, engine_text(uuid, **changes))
+    write_engine_message(log_root, "0190b8a0-0000-7000-a000-000000000004", "no header\n")
     mail = read_engine_mail(holding(log_root))
     reasons = {uuid: why for _, uuid, why in mail.rejected}
     assert "not a kind an engine sends" in reasons["0190b8a0-0000-7000-a000-000000000001"]
@@ -330,19 +335,29 @@ def test_unreadable_mail_is_rejected_where_the_engine_sees_it(log_root: Path) ->
     assert "header" in reasons["0190b8a0-0000-7000-a000-000000000004"]
     assert acknowledgement(log_root, "0190b8a0-0000-7000-a000-000000000004")["outcome"] == REJECTED
     acknowledgements = log_root / QUEUE / REQUEST / ENGINE / TO_STEWARD / ACKNOWLEDGEMENTS
-    rejected_acknowledgement_paths = sorted(acknowledgements / f"0190b8a0-0000-7000-a000-{number:012d}.yaml" for number in range(1, 5))
+    rejected_acknowledgement_paths = sorted(
+        path for number in range(1, 5) for path in acknowledgements.glob(f"0190b8a0-0000-7000-a000-{number:012d}-*.yaml")
+    )
+    assert len(rejected_acknowledgement_paths) == 4
     assert len(COMMITS) == 2  # the hold, then the rejections together
     paths, message = COMMITS[-1]
     assert (sorted(paths), message) == (rejected_acknowledgement_paths, f"Request log: engine messages rejected for request {REQUEST}")
 
 
-def test_a_gap_holds_later_mail_until_it_arrives(log_root: Path) -> None:
+def test_mail_is_offered_in_the_order_of_its_uuids_not_its_arrival(log_root: Path) -> None:
+    later, earlier = "01a2546f-ffff-7000-a000-000000000002", "01a2546f-ffff-7000-a000-000000000001"
+    for uuid in (later, earlier):
+        write_engine_message(log_root, uuid, engine_text(uuid))
+    mail = read_engine_mail(holding(log_root))
+    assert [message.stored.message_uuid for message in mail.routable] == [PASSED_READY, earlier, later]
+
+
+def test_a_message_named_by_sequence_is_refused_not_skipped(log_root: Path) -> None:
     uuid = "0190b8a0-0000-7000-a000-000000000005"
-    write_engine_message(log_root, 4, uuid, engine_text(4, uuid))
-    steward = holding(log_root)
-    mail = read_engine_mail(steward)
-    assert mail.gaps == {ENGINE: 3}
-    assert uuid not in [message.stored.message_uuid for message in mail.routable]
+    directory = log_root / QUEUE / REQUEST / ENGINE / TO_STEWARD / MESSAGES
+    (directory / f"000003-{uuid}.md").write_text(engine_text(uuid), encoding="utf-8")
+    with pytest.raises(MalformedRecord, match="earlier layout"):
+        read_engine_mail(holding(log_root))
 
 
 # The framing_check: failed path
@@ -358,7 +373,8 @@ def test_a_failed_message_is_asked_back_once_with_the_holder_epoch(log_root: Pat
     reply = ask_back(steward, ENGINE, FAILED_NEED, "Which page's header is the mark for, and in which colours?")
     [sent] = to_engine(log_root)
     assert sent["message_uuid"] == reply and sent["kind"] == "question" and sent["reply_to"] == FAILED_NEED
-    assert sent["holder_epoch"] == 1 and sent["direction"] == TO_ENGINE and sent["sequence"] == 1 and sent["authentication"] == ""
+    assert sent["holder_epoch"] == 1 and sent["direction"] == TO_ENGINE and sent["authentication"] == ""
+    assert "sequence" not in sent
     assert "not routed" in acknowledgement(log_root, FAILED_NEED)["note"]
     assert ask_back(steward, ENGINE, FAILED_NEED, "Again?") == reply  # a repeat sends nothing new
     assert len(to_engine(log_root)) == 1
@@ -412,9 +428,7 @@ def test_every_fixture_is_what_the_pinned_engine_signal_writes() -> None:
             FramingAnswer(answer["revision"], answer["answer"] == "yes", answer["answered_by"], answer["model"], answer["seconds"])
             for answer in fields["framing_check_answers"]
         )
-        header = EngineMessageHeader(
-            fields["message_uuid"], fields["request"], fields["engine"], fields["sequence"], fields["sent_at"], answers
-        )
+        header = EngineMessageHeader(fields["message_uuid"], fields["request"], fields["engine"], fields["sent_at"], answers)
         assert engine_message_text(draft, header) == path.read_text(encoding="utf-8"), path.name
 
 

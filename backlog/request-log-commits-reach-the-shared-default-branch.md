@@ -29,7 +29,7 @@ Request-log commits stay on each request's side branch in this machine's checkou
 ## Context to Resume
 
 - Each write commits only what the steward wrote (`guideline:reception-and-the-request-log` § The Request Log); who commits engines' own messages is open (`backlog:who-commits-engines-own-messages`).
-- Hosts writing one request push the same branch, taking in each other's commits by merging, never a rebase; the files they add are new paths holding a UUID, so those merges, and the pull request's, have no conflict (`guideline:reception-and-the-request-log` § The Request Log), except two hosts' acknowledgements of one message (`backlog:kernel-message-queue-paths-for-a-shared-request-log`).
+- Hosts writing one request push the same branch, taking in each other's commits by merging, never a rebase; the files they add are new paths holding a UUID, so those merges, and the pull request's, have no conflict (`guideline:reception-and-the-request-log` § The Request Log), two hosts' acknowledgements of one message included.
 
 ## Intended Shape
 

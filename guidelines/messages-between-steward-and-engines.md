@@ -31,7 +31,7 @@ How the steward and an engine exchange messages: the queue and its files, delive
 
 - **At least once.** A message stays unread until the receiver's tool records an acknowledgement for it (§ The Message Queue). A crash before that means it is offered again.
 - **Acted on once.** The receiver's tool refuses to act on a message identifier it has already acknowledged. What a message causes carries an identifier derived from the message's own, so a repeat produces the same thing and not a second one (§ Holding a Request).
-- **Order within one stream only**, by the sender's sequence. A gap is reported and never skipped. Nothing is ordered across streams, across engines, or by clock.
+- **Order within one stream only**, by the time-ordered UUID that names each message, the sender's time order; nothing counts a stream's messages, so two hosts writing one stream never repeat a name. A file named in the queue's earlier layout is refused, never skipped. Nothing is ordered across streams or across engines.
 - **A reply the sender needs is a message** that names the one it answers.
 - **Unreadable mail is rejected** by the tool, with a rejection the sender can see. It never becomes an obligation of the session.
 - **Loss is loud.** The steward's log shows every message not yet acknowledged and for how long.
@@ -61,7 +61,7 @@ How the steward and an engine exchange messages: the queue and its files, delive
 
 - **`environment`** prints what an engine session for the request is started with: `STEWARD_MESSAGE_QUEUE`, the queue's address, and `STEWARD_REQUEST_ID`. The session host sets both for every engine session it starts; the kernel's `engine-signal` finds the queue from them.
 - **`hold`** takes the hold. Each new holder is an event `holders/{request}/{epoch}-{holder_event_uuid}.yaml` in the request log, created by only one writer, which raises the epoch; a session already holding keeps its epoch.
-- **`mail`** lists engines' unread messages in each stream's order, rejects unreadable mail with an acknowledgement the engine sees, and reports a gap, holding later mail.
+- **`mail`** lists engines' unread messages in each stream's order, and rejects unreadable mail with an acknowledgement the engine sees.
 - **`ack ENGINE MESSAGE --note`** and **`defer ENGINE MESSAGE --reason`** close a message. **`send ENGINE KIND --body`** sends one of the steward's kinds, carrying the epoch, only to an engine in this machine's engine catalog (`--cache`).
 - **A message whose `framing_check` is `failed` is not routed.** `ack` refuses it; **`ask-back ENGINE MESSAGE --question`** replies with a `question` naming it in `reply_to` and asking what it falls short on, then acknowledges it as not routed. A repeat finds the reply already sent and sends none.
 

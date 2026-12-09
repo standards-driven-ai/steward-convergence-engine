@@ -82,8 +82,6 @@ def main(
             mail = read_engine_mail(session)
             for engine, message_uuid, why in mail.rejected:
                 print(f"rejected {engine} {message_uuid}: {why}")
-            for engine, gap in mail.gaps.items():
-                print(f"{engine}: sequence {gap} has not arrived; its later messages wait")
             for message in mail.ask_back:
                 print(f"ASK BACK (framing_check: failed; not routed) {message.engine}:\n{message.stored.text.rstrip()}\n")
             for message in mail.routable:
@@ -96,7 +94,7 @@ def main(
         elif arguments.command == "send":
             require_catalogued(routable_engines(cache.open_cache(arguments.cache or cache.default_cache_path())), arguments.engine)
             sent = send_to_engine(session, arguments.engine, arguments.kind, arguments.body, arguments.ask, arguments.reply_to)
-            print(f"sent {sent.message_uuid} (sequence {sent.sequence})")
+            print(f"sent {sent.message_uuid}")
         else:
             print(f"asked back in {ask_back(session, arguments.engine, arguments.message, arguments.question)}")
         return 0
