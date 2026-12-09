@@ -5,5 +5,5 @@ engine_slug: steward
 engine_name: "Steward"
 engine_purpose: "Takes what the people of a group need, routes each ask to the engine that rules its result, and tracks it to completion."
 engine_version: "0.1.0"
-# Empty until the first standards package is signed, so a steward routes nothing here yet.
+# The steward produces no result kind of its own; it routes each ask to an engine that does (guideline:routing).
 produced_result_kinds: []

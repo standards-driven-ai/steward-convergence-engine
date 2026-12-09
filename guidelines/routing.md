@@ -3,7 +3,7 @@ guideline_uuid: 4e6377c0-93e7-44d8-8536-ad24165f97ca
 guideline_slug: routing
 title: "Routing Asks"
 record_schema_version: 1
-standing: draft
+standing: active
 related_records:
   - {record_kind: decision, record_uuid: 29e6f2db-33d9-4508-9e56-23e8c99d4ec2, record_title: "Asks are separated from a conversation and routed one by one"}
   - {record_kind: decision, record_uuid: 3ed2e137-d796-4ffe-ac6b-65b7203e211a, record_title: "The steward routes automatically; nobody carries work between sessions"}

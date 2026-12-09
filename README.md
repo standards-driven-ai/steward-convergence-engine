@@ -2,8 +2,6 @@
 
 Takes what the people of a group need, routes each ask to the engine that rules its result, and tracks it to completion.
 
-> **Status:** starting. Its standards, the Decisions that back them and its backlog are being written; no standards package is signed yet.
-
 ## What this is
 
 A convergence engine: standards, guardrails, records and tools that direct AI agents so that independent sessions given the same request reach the same result. This one covers a single discipline, stated above. It is built on the [convergence engine kernel](https://github.com/standards-driven-ai/convergence-engine-kernel), pinned at one commit in `pyproject.toml`, and works on its own: a steward is optional.

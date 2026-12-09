@@ -8,7 +8,7 @@ standing: active
 
 # Guideline Registry
 
-The steward's standards: what a session follows to do the steward's usual work, each complete without its Decisions and backed by the Decisions it names in `related_records`. The pinned kernel does not yet declare the guideline kind, so lint checks these records once the kernel pin includes `kernel/k2-kinds-as-data`; until then they follow its shape by hand. A guideline marked `draft` rests on at least one Decision not yet ratified.
+The steward's standards: what a session follows to do the steward's usual work, each complete without its Decisions and backed by the Decisions it names in `related_records`.
 
 | Guideline | Title |
 | --- | --- |
