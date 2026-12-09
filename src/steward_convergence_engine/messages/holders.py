@@ -15,7 +15,7 @@ import yaml
 from convergence_engine_kernel.atomic_files import create_atomically, exclusive_lock
 from convergence_engine_kernel.errors import InvalidArgument, KernelError
 
-from steward_convergence_engine.identifiers import require_identifier, require_session_uuid
+from steward_convergence_engine.identifiers import require_request_uuid, require_session_uuid
 from steward_convergence_engine.record_commits import CommitRecords
 
 HOLDERS = "holders"
@@ -33,7 +33,7 @@ class Holder:
 
 
 def _directory(log_root: Path, request: str) -> Path:
-    require_identifier("request", request)
+    require_request_uuid(request)
     return log_root / HOLDERS / request
 
 

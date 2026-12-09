@@ -11,7 +11,7 @@ from typing import Any
 
 from convergence_engine_kernel.errors import InvalidArgument
 
-from steward_convergence_engine.identifiers import require_identifier, require_member_uuid, require_request_uuid, require_session_uuid
+from steward_convergence_engine.identifiers import require_ask_identifier, require_member_uuid, require_request_uuid, require_session_uuid
 from steward_convergence_engine.record_commits import CommitRecords
 from steward_convergence_engine.routing.catalog import RoutableEngine, engines_producing, require_catalogued
 from steward_convergence_engine.routing.request_log import (
@@ -137,7 +137,7 @@ class RecordedDecision:
 def _classified_ask(log: RoutingLog, decision: RoutingDecision) -> dict[str, Any]:
     """The fields every classification of an ask records, checked."""
     ask = decision.ask or log.mint()
-    require_identifier("ask", ask)
+    require_ask_identifier(ask)
     fields: dict[str, Any] = {
         "request": decision.request,
         "ask": ask,

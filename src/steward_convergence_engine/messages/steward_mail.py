@@ -29,7 +29,7 @@ from convergence_engine_kernel.messages.transport import (
     StreamAddress,
 )
 
-from steward_convergence_engine.identifiers import require_identifier
+from steward_convergence_engine.identifiers import require_ask_identifier, require_request_uuid
 from steward_convergence_engine.messages.holders import require_holder
 from steward_convergence_engine.record_commits import CommitRecords
 
@@ -45,7 +45,7 @@ def kinds_sent_by(sender: str) -> frozenset[str]:
 def engines_with_streams(queue: DirectoryQueue, request: str) -> list[str]:
     """The engines with a stream for the request. The kernel's transport has no listing of engines, so this reads its
     layout's first two levels, `{queue}/{request}/{engine}/`, and nothing below them."""
-    require_identifier("request", request)
+    require_request_uuid(request)
     directory = queue.root / request
     if not directory.is_dir():
         return []
@@ -103,7 +103,7 @@ class EngineMail:
 
 def engine_session_environment(session: StewardSession) -> dict[str, str]:
     """What the steward sets for an engine session it starts, so `engine-signal` finds this request's queue."""
-    require_identifier("request", session.request)
+    require_request_uuid(session.request)
     return {QUEUE_VARIABLE: session.queue.root.resolve().as_uri(), REQUEST_VARIABLE: session.request}
 
 
@@ -222,7 +222,7 @@ def send_to_engine(
     if not body.strip():
         raise InvalidArgument("the body is empty")
     if ask is not None:
-        require_identifier("ask", ask)
+        require_ask_identifier(ask)
     if reply_to is not None and uuid_version(reply_to) is None:
         raise InvalidArgument(f"reply_to `{reply_to}` is not a message's UUID")
     message_uuid = session.mint()

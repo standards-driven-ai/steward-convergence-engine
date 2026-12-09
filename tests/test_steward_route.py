@@ -242,13 +242,17 @@ def test_a_requests_log_is_in_the_stewards_worktree_for_that_request(group_works
         assert git_output(worktree, "symbolic-ref", "--short", "HEAD").strip() == f"request-log/{request}"
 
 
-def test_a_request_that_is_not_a_uuid_is_refused_before_its_log_is_opened(group_workspace: Path, log: RoutingLog) -> None:
+@pytest.mark.parametrize("request_identifier", ["booking", "4f1c2a9e-0000-4000-8000-000000000001"])
+def test_a_request_that_is_not_a_version_7_uuid_is_refused_before_its_log_is_opened(
+    group_workspace: Path, log: RoutingLog, request_identifier: str
+) -> None:
+    request = request_identifier
     set_group_workspace(WORKSPACE)
     with pytest.raises(InvalidArgument, match="is not a request's UUID"):
-        open_request_log("booking")
+        open_request_log(request)
     assert not (group_workspace / ".claude").exists()
     with pytest.raises(InvalidArgument, match="is not a request's UUID"):
-        open_request(log, "booking", "Booking", [MEMBER], "here")
+        open_request(log, request, "Booking", [MEMBER], "here")
     assert COMMITS == []
 
 

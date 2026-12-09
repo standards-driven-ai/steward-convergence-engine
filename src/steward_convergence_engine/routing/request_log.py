@@ -16,7 +16,7 @@ from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.identity import uuid_version
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
-from steward_convergence_engine.identifiers import require_identifier
+from steward_convergence_engine.identifiers import require_request_uuid
 from steward_convergence_engine.registries import read_steward_vocabulary
 
 EVENTS = "events"
@@ -42,7 +42,7 @@ class LoggedEvent:
 
 
 def _directory(log_root: Path, request: str) -> Path:
-    require_identifier("request", request)
+    require_request_uuid(request)
     return log_root / EVENTS / request
 
 

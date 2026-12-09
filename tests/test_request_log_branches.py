@@ -75,7 +75,9 @@ def test_the_side_branch_is_made_from_the_default_branch_in_an_ignored_worktree(
     assert open_side_branch(workspace, REQUEST, "main") == side
 
 
-@pytest.mark.parametrize("request_identifier", ["booking", "../escape", "0190b8a0-0000-7000-9000-00000000000"])
+@pytest.mark.parametrize(
+    "request_identifier", ["booking", "../escape", "0190b8a0-0000-7000-9000-00000000000", "4f1c2a9e-0000-4000-8000-000000000001"]
+)
 def test_a_request_that_is_not_a_uuid_gets_no_branch_or_worktree(workspace: Path, request_identifier: str) -> None:
     with pytest.raises(InvalidArgument, match="is not a request's UUID"):
         side_branch_name(request_identifier)

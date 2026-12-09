@@ -47,6 +47,7 @@ from steward_convergence_engine.messages.steward_mail import (
     send_to_engine,
 )
 from steward_convergence_engine.routing.group_workspace import RequestLogCheckout
+from steward_convergence_engine.routing.request_log import read_events
 
 REQUEST = "0190b8a0-0000-7000-8000-000000000001"
 ENGINE = "software-design"
@@ -187,6 +188,25 @@ def test_two_sessions_taking_the_hold_at_once_get_different_epochs(log_root: Pat
     epochs = [result for result in results if isinstance(result, int)]
     assert len(epochs) == len(set(epochs))
     assert len(list((log_root / "holders" / REQUEST).iterdir())) == 1 + len(epochs)
+
+
+@pytest.mark.parametrize("request_identifier", ["booking", "4f1c2a9e-0000-4000-8000-000000000001"])
+def test_a_request_that_is_not_a_version_7_uuid_is_refused_by_the_holders_the_events_and_the_queue(
+    log_root: Path, request_identifier: str
+) -> None:
+    request = request_identifier
+    refused = "is not a request's UUID"
+    with pytest.raises(InvalidArgument, match=refused):
+        take_hold(log_root, request, sid("a"), HOST, lambda: NOW, minter(), record_commit)
+    with pytest.raises(InvalidArgument, match=refused):
+        current_holder(log_root, request)
+    with pytest.raises(InvalidArgument, match=refused):
+        read_events(log_root, request)
+    with pytest.raises(InvalidArgument, match=refused):
+        engines_with_streams(DirectoryQueue(log_root / QUEUE), request)
+    with pytest.raises(InvalidArgument, match=refused):
+        engine_session_environment(StewardSession(log_root, request, sid("a"), lambda: NOW, minter(), record_commit))
+    assert not (log_root / "holders").exists()
 
 
 def test_two_holder_events_at_one_epoch_are_refused_as_unresolved(log_root: Path) -> None:
@@ -405,7 +425,7 @@ def test_engines_are_listed_from_the_request_directory_only(log_root: Path) -> N
     (queue.root / REQUEST / "Not-An-Identifier").mkdir()
     (queue.root / REQUEST / "a-file").write_text("", encoding="utf-8")
     assert engines_with_streams(queue, REQUEST) == [ENGINE]
-    with pytest.raises(InvalidArgument, match="not an identifier"):
+    with pytest.raises(InvalidArgument, match="is not a request's UUID"):
         engines_with_streams(queue, "../escape")
 
 
