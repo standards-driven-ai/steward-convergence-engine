@@ -2,9 +2,9 @@
 guideline_uuid: 138fe626-c315-4e3b-ab44-aefbb2368fcf
 guideline_slug: queues-efforts-and-stalls
 title: "Queues, Efforts and Stalls"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
-related_records:
+governed_by:
   - {record_kind: decision, record_uuid: 50204067-96bd-4fa0-a750-81c859cae914, record_title: "The steward tracks efforts against the group's goals and carries what a person starts to completion"}
   - {record_kind: decision, record_uuid: 61c97c46-76b5-4c00-aa67-df6a15645cce, record_title: "Work is queued by priority within usage windows, with a cut line the requester can see"}
   - {record_kind: decision, record_uuid: 66edee94-431a-4011-ba71-66ab0be41915, record_title: "A stall is a step repeating without progress or rounds that learn nothing, judged in three configurable tiers"}

@@ -2,12 +2,12 @@
 pattern_uuid: 58dfa313-3e40-4e9b-b912-82c62f92f1da
 pattern_slug: steward-route-commands
 title: "The steward-route Commands"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 standing: active
 pattern_type: interface
 related_paths: [src/steward_convergence_engine/routing/cli.py, src/steward_convergence_engine/routing/operations.py, src/steward_convergence_engine/routing/engine_sessions.py]
-related_records:
+governed_by:
   - {record_kind: decision, record_uuid: 72ed89d3-23a7-4520-84d5-5ce9acd0ee91, record_title: "The steward routes automatically from the first and reports each route so it can be corrected"}
   - {record_kind: decision, record_uuid: cb9eed39-8f9c-4b21-947c-d1b2dbed7834, record_title: "The request log is a record of events in the group workspace, built to be shared across hosts"}
   - {record_kind: decision, record_uuid: 1177b893-7db3-4111-9c33-3286dfe6448a, record_title: "Engine sessions run interactively, in auto mode, in a host a person can attach to; nothing runs headless"}

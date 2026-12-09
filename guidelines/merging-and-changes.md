@@ -2,9 +2,9 @@
 guideline_uuid: a822a0dc-ff2a-4848-94c6-b3c20bd21086
 guideline_slug: merging-and-changes
 title: "Merging and Changes"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
-related_records:
+governed_by:
   - {record_kind: decision, record_uuid: df74ec28-5019-4e34-a20e-e3e8b9995611, record_title: "One pull request per request per repository, merged by the steward as engines report ready"}
   - {record_kind: decision, record_uuid: e5e3daad-7dd6-4c9f-b7f7-8bd3a66fe0a0, record_title: "Squash merges are off by default, set when the steward is initialized"}
   - {record_kind: decision, record_uuid: 0860b154-2265-43ef-b890-03c2588c4218, record_title: "A member may sign each Change, and a group may opt out"}

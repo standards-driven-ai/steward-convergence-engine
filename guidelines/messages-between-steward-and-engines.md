@@ -2,9 +2,9 @@
 guideline_uuid: 887927c2-2179-41ac-97af-898c571737ae
 guideline_slug: messages-between-steward-and-engines
 title: "Messages Between the Steward and Engines"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
-related_records:
+governed_by:
   - {record_kind: decision, record_uuid: 05c2460e-4199-4a6b-a5e1-b1355438fe2c, record_title: "The steward and an engine exchange messages through a message queue; neither reads the other's transcript"}
   - {record_kind: decision, record_uuid: a7beb95a-8c83-4019-a707-f76a29ed004e, record_title: "A message is delivered at least once and acted on once"}
   - {record_kind: decision, record_uuid: 3472be2e-e819-4d76-ad71-e3b27bccd453, record_title: "A wake carries identifiers only, and each harness delivers it its own way"}

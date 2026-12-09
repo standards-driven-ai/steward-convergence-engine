@@ -2,9 +2,9 @@
 guideline_uuid: 23ae0315-177d-43f4-96c7-bcdcd910e1e5
 guideline_slug: channels-identity-and-presentation
 title: "Channels, Identity and Presentation"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
-related_records:
+governed_by:
   - {record_kind: decision, record_uuid: fc21f327-4842-4daf-b8d1-62f93fe6b51a, record_title: "A channel supplies an identity assertion with an assurance; a voice match is a claim"}
   - {record_kind: decision, record_uuid: fc40a77b-f904-40ad-84f6-4f951d042c93, record_title: "Audio and voice prints stay in the listening system"}
   - {record_kind: decision, record_uuid: 253f553a-576e-445f-94b0-675a2291bf86, record_title: "The steward's messages to members follow a light presentation standard, unchecked by default"}

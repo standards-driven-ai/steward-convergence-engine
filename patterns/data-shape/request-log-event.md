@@ -2,12 +2,12 @@
 pattern_uuid: 017be2af-d8a1-43bf-ae85-30491cdc037a
 pattern_slug: request-log-event
 title: "A Request-Log Event"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 standing: active
 pattern_type: data-shape
 related_paths: [src/steward_convergence_engine/routing/request_log.py, src/steward_convergence_engine/routing/operations.py, src/steward_convergence_engine/routing/engine_sessions.py]
-related_records:
+governed_by:
   - {record_kind: decision, record_uuid: cb9eed39-8f9c-4b21-947c-d1b2dbed7834, record_title: "The request log is a record of events in the group workspace, built to be shared across hosts"}
   - {record_kind: decision, record_uuid: 72ed89d3-23a7-4520-84d5-5ce9acd0ee91, record_title: "The steward routes automatically from the first and reports each route so it can be corrected"}
 ---

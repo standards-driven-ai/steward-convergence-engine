@@ -2,9 +2,9 @@
 guideline_uuid: cd1d1db5-5ef4-4636-85b5-e1e928c0beaf
 guideline_slug: initialization-and-installs
 title: "Initialization and Installs"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
-related_records:
+governed_by:
   - {record_kind: decision, record_uuid: 8880d096-1d7d-449d-aa99-c7dfeb430d36, record_title: "A steward serves a group of several people, from major version 1"}
   - {record_kind: decision, record_uuid: c0ecb34b-6868-4b31-9568-d222950789b4, record_title: "Bringing a steward online names the workspace that holds members, grants, opt-ins and the directory of workspaces"}
   - {record_kind: decision, record_uuid: c1ba09d4-a998-4924-b1e3-04196f434075, record_title: "Sharing an ask's restatement with the member is an option, off by default, and never holds routing"}

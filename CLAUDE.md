@@ -28,7 +28,7 @@ A session that routes the group's requests, rather than changing this engine, fo
 
 ## Where a Change Belongs
 
-The kernel's routing guidance: `guideline:repository-routing`, at the pinned commit: https://github.com/standards-driven-ai/convergence-engine-kernel/blob/8cc7cb9d2cc22e44668e1007ed6f985de92885e3/guidelines/repository-routing.md
+The kernel's routing guidance: `guideline:repository-routing`, at the pinned commit: https://github.com/standards-driven-ai/convergence-engine-kernel/blob/f7da9c836889c1ef3aed1e5a6fc6c29a73c87d3e/guidelines/repository-routing.md
 
 | Repository | Owns |
 | --- | --- |
@@ -54,4 +54,4 @@ The kernel's routing guidance: `guideline:repository-routing`, at the pinned com
 | Record templates (copied from the kernel) | `templates/records/` |
 | Lint configuration | `.engine-lint.yaml` |
 | Tasks | `Taskfile.yml` (`task --list`) |
-| Record kinds, the header and the shared terms | The kernel at the pinned commit: https://github.com/standards-driven-ai/convergence-engine-kernel/tree/8cc7cb9d2cc22e44668e1007ed6f985de92885e3 |
+| Record kinds, the header and the shared terms | The kernel at the pinned commit: https://github.com/standards-driven-ai/convergence-engine-kernel/tree/f7da9c836889c1ef3aed1e5a6fc6c29a73c87d3e |

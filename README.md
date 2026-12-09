@@ -17,8 +17,8 @@ A convergence engine: standards, guardrails, records and tools that direct AI ag
 | This engine's vocabularies | `registries/registry.md` |
 | Open ideas, improvements, gaps and debt | `backlog/README.md` |
 | Record shapes (copied from the kernel) | `templates/records/` |
-| What every record's header holds, and why | The kernel's [`artifact-types/registry.md`](https://github.com/standards-driven-ai/convergence-engine-kernel/blob/8cc7cb9d2cc22e44668e1007ed6f985de92885e3/artifact-types/registry.md) at the pinned commit |
-| The terms every engine shares | The kernel's [`registries/terms.md`](https://github.com/standards-driven-ai/convergence-engine-kernel/blob/8cc7cb9d2cc22e44668e1007ed6f985de92885e3/registries/terms.md) |
+| What every record's header holds, and why | The kernel's [`artifact-types/registry.md`](https://github.com/standards-driven-ai/convergence-engine-kernel/blob/f7da9c836889c1ef3aed1e5a6fc6c29a73c87d3e/artifact-types/registry.md) at the pinned commit |
+| The terms every engine shares | The kernel's [`registries/terms.md`](https://github.com/standards-driven-ai/convergence-engine-kernel/blob/f7da9c836889c1ef3aed1e5a6fc6c29a73c87d3e/registries/terms.md) |
 | What lint checks | `.engine-lint.yaml`; run `task lint` |
 | Every task | `task --list` |
 

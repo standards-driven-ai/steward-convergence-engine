@@ -2,9 +2,9 @@
 guideline_uuid: 6d964e2e-4ded-43ff-b983-c3e3212f4887
 guideline_slug: engine-sessions
 title: "Engine Sessions"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
-related_records:
+governed_by:
   - {record_kind: decision, record_uuid: 1177b893-7db3-4111-9c33-3286dfe6448a, record_title: "Engine sessions run interactively, in auto mode, in a host a person can attach to; nothing runs headless"}
   - {record_kind: decision, record_uuid: da418221-7e48-49d4-a8cb-da4c906c4b71, record_title: "A live session is kept while its context is useful; a successor starts from the record only when nothing would be lost"}
 ---
