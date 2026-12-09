@@ -1,0 +1,47 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a25b02-b032-75c9-9810-5da01f3f8c6a
+ran_at: 2026-12-09T12:22:00Z
+branch: steward/routing-online
+mode: agentic
+lint:
+  findings: {}
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: token-efficiency, class: advisory, note: "`guidelines/routing.md:51` (§ The Routing Tool): The new sentence \"An engine reaches the catalog when it is read from its checkout with `engine-catalog read-engine <checkout>`, or with a published list through `engine-catalog fetch`\" …"}
+  - {by: ratification-backing, class: violation, note: "`decisions/2026/12/2026-12-09-the-steward-routes-automatically-and-reports-each-route.md:9`: The new mark sets `stated_at: \"2026-12-09T12:40:00Z\"`."}
+  - {by: ratification-backing, class: violation, note: "`backlog/sending-an-ask-requires-its-routing-decision.md:29` (§ Context to Resume, first bullet): \"The maintainer ruled that it should be carried here, not decided\" gives no date or other reference for the ruling."}
+  - {by: external-claims, class: violation, note: "`backlog/a-group-configures-the-engine-session-mode.md:30` (§ Context to Resume): \"Claude Code uses `--permission-mode`, and OpenCode has its own settings\" makes claims about two named products without citing either one."}
+  - {by: external-claims, class: violation, note: "`.engine-review.yaml:56` (comment): The new text \"Both IDs are in the model catalog OpenCode reads, per that § Guardrail Reviewers\" cites `guideline:model-pinning` § Guardrail Reviewers, but that guideline is only reporting the owning …"}
+  - {by: reference-integrity, class: violation, note: "`backlog/request-log-commits-reach-the-shared-default-branch.md:21` (§ What): The sentence \"commits each request-log record as it is written, on the group workspace's default branch, in this machine's checkout, and pushes nothing\" …"}
+  - {by: reference-integrity, class: violation, note: "`src/steward_convergence_engine/routing/group_workspace.py:5-7` (module docstring): \"Its checkout must be on the workspace's default branch, where the steward commits what it writes\" restates the same rule from …"}
+  - {by: reference-integrity, class: violation, note: "`backlog/sending-an-ask-requires-its-routing-decision.md:30` (§ Context to Resume): \"Kinds other than `ask` (`answer`, `cancel`, `status-request` and others)\" copies values from the kernel's `registry:message-kinds` and does not name it."}
+  - {by: reference-integrity, class: advisory, note: "`backlog/sending-an-ask-requires-its-routing-decision.md:34` (§ Intended Shape, Gap meanwhile): \"the pattern's steps record the decision before sending\" refers to the pattern without naming it."}
+  - {by: standards-conformance, class: violation, note: "`backlog/a-group-configures-the-engine-session-mode.md:35` (§ Intended Shape): The proposed key `engines.steward.engine_session_mode` has no tier section."}
+  - {by: standards-conformance, class: advisory, note: "`patterns/repeatable-procedure/acting-as-the-steward.md:41` (§ Each Request, \"When a write cannot be committed\"): The recovery step runs only `git -C <group workspace> commit -m … -- <path>`."}
+  - {by: standards-conformance, class: advisory, note: "`backlog/sending-an-ask-requires-its-routing-decision.md` (front matter, `backlog_item_slug`): The item is an undecided question: its title begins \"Whether…\", and its target is \"a ruling by the maintainer\"."}
+  - {by: decision-retrospective, class: violation, note: "`guidelines/reception-and-the-request-log.md:38` (§ The Request Log): an unrecorded ruling-sized choice."}
+  - {by: decision-retrospective, class: advisory, note: "`backlog/request-log-commits-reach-the-shared-default-branch.md:30` (§ Context to Resume): the item says \"Every write commits only the paths it wrote (`record_commits.commit_records`)\"."}
+  - {by: decision-retrospective, class: advisory, note: "`src/steward_convergence_engine/routing/group_workspace.py:43` (`require_on_default_branch`): guidance is missing in the kernel."}
+  - {by: ruling-conformance, class: violation, note: "`guidelines/reception-and-the-request-log.md:38` (with `patterns/interface/steward-route-commands.md:43,50`, `src/steward_convergence_engine/routing/group_workspace.py` `require_on_default_branch`, …"}
+  - {by: reference-semantics, class: violation, note: "`guidelines/routing.md:50` and `patterns/repeatable-procedure/acting-as-the-steward.md:29`: Both lines cite the kernel's `guideline:finding-what-other-engines-provide` § Fetching Catalogs for `engine-catalog read-engine <checkout>` and …"}
+  - {by: reference-semantics, class: violation, note: "`backlog/request-log-commits-reach-the-shared-default-branch.md:31`: The line says \"Every write commits only the paths it wrote (`record_commits.commit_records`)\"."}
+  - {by: reference-semantics, class: violation, note: "`backlog/request-log-commits-reach-the-shared-default-branch.md:31`: The line says \"a push that fails must be loud and retried, never silently skipped\" and cites `guideline:reception-and-the-request-log` § The Request Log."}
+  - {by: reference-semantics, class: violation, note: "`backlog/request-log-commits-reach-the-shared-default-branch.md:30`: The line cites a ruling by the date of a conversation (\"The maintainer ruled on 2026-12-09 …\")."}
+  - {by: reference-semantics, class: advisory, note: "`guidelines/routing.md:51`: The line says \"as with every other write to it\" and cites `guideline:messages-between-steward-and-engines` § Holding a Request."}
+  - {by: reference-semantics, class: advisory, note: "`patterns/interface/steward-route-commands.md:43`: The line says \"as is a checkout not on its default branch\" and cites `guideline:routing` § The Routing Tool and `guideline:reception-and-the-request-log` § The Request Log. § The …"}

@@ -1,0 +1,40 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a25b02-b7b5-712e-a01d-c5660e6c5e41
+ran_at: 2026-12-09T12:32:00Z
+branch: steward/routing-online
+mode: agentic
+lint:
+  findings: {}
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: intake-completeness, class: advisory, note: "`.claude/guard-reports/2026-12-09-steward-routing-online.description.md` § Requested, row \"Second re-run rulings\", and § What Changed, Backlog bullet \"New, from the second re-run ruling\": Both rows say `who-commits-engines-own-messages` …"}
+  - {by: external-claims, class: violation, note: "`backlog/who-commits-engines-own-messages.md:21` (§ What): The sentence says how another repository's tool behaves: \"An engine's session writes its messages into the request's queue with the kernel's `engine-signal`, and nothing commits …"}
+  - {by: reference-integrity, class: violation, note: "`src/steward_convergence_engine/messages/steward_mail.py:72-81` (`_stream_directory`, `message_path`, `acknowledgement_path`): The steward rebuilds the kernel queue's on-disk layout itself: the order `request/engine/direction`, the …"}
+  - {by: reference-integrity, class: violation, note: "`tests/test_steward_messages.py:202-210, 282-283`: The tests hard-code the kernel's layout values: the string literals `\"messages\"` and `\"acknowledgements\"`, the `{uuid}.yaml` filename and the `ENGINE/TO_STEWARD` directory order."}
+  - {by: reference-semantics, class: violation, note: "`decisions/2026/12/2026-12-09-request-log-commits-go-on-the-group-workspaces-default-branch.md:25` (§ Decision, \"The rules: `guideline:reception-and-the-request-log` § The Request Log\"): The cited section supports bullets 1 and 3: …"}
+  - {by: reference-semantics, class: advisory, note: "`backlog/sending-an-ask-requires-its-routing-decision.md:30`, which reads \"The other kinds in the kernel's `registry:message-kinds` concern an ask that was already sent\": The registry does not say this about every other kind:"}
+  - {by: decision-retrospective, class: advisory, note: "`guidelines/reception-and-the-request-log.md:39` (§ The Request Log): The bullet now says the steward commits its own writes \"and nothing else with it\", and that no record is \"left uncommitted in silence\"."}
+  - {by: decision-retrospective, class: advisory, note: "`decisions/2026/12/2026-12-09-request-log-commits-go-on-the-group-workspaces-default-branch.md` § Decision: The maintainer made two rulings in the second re-run."}
+  - {by: decision-retrospective, class: advisory, note: "`src/steward_convergence_engine/messages/steward_mail.py:279-288` (`message_path`, `acknowledgement_path`): The steward rebuilds the kernel `DirectoryQueue`'s file naming (`MESSAGES`, `ACKNOWLEDGEMENTS`, `SEQUENCE_DIGITS`, …"}
+  - {by: ruling-conformance, class: violation, note: "`guidelines/reception-and-the-request-log.md:39` (§ The Request Log), against `decisions/2026/12/2026-12-09-request-log-commits-go-on-the-group-workspaces-default-branch.md` § Decision, bullet 2: The new Decision sets a standing rule …"}
+  - {by: standards-conformance, class: violation, note: "`decisions/2026/12/2026-12-09-request-log-commits-go-on-the-group-workspaces-default-branch.md` § Decision (bullet 2 and \"The rules:\" line), and `src/steward_convergence_engine/routing/group_workspace.py:6`: The rule \"`steward-route` …"}
+  - {by: standards-conformance, class: violation, note: "`backlog/who-commits-engines-own-messages.md` § Context to Resume: The backlog template asks for \"Where it came from (a resolvable reference), options already considered, constraints, open questions\"."}
+  - {by: standards-conformance, class: violation, note: "`src/steward_convergence_engine/messages/steward_mail.py:161,179` (`rejections`), and `tests/test_steward_messages.py:283` (`rejected`): Both names hold lists of acknowledgement file paths."}
+  - {by: standards-conformance, class: advisory, note: "`decisions/2026/12/2026-12-09-request-log-commits-go-on-the-group-workspaces-default-branch.md` § Consequences: The main cost of the ruling sits in § Rationale (\"the extended Decision's aim that a lost machine does not lose the log is …"}
+  - {by: standards-conformance, class: advisory, note: "`src/steward_convergence_engine/messages/steward_mail.py:72-81` (`_stream_directory`, `message_path`, `acknowledgement_path`): The steward rebuilds the kernel `DirectoryQueue`'s on-disk layout, and the docstring says the kernel does not …"}

@@ -1,0 +1,54 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a25b02-a8a3-74e2-b4ab-9b96e4a46c17
+ran_at: 2026-12-09T12:13:00Z
+branch: steward/routing-online
+mode: agentic
+lint:
+  findings: {}
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: token-efficiency, class: advisory, note: "`guidelines/reception-and-the-request-log.md:42` and `guidelines/routing.md:52`: The rule that a harness's own session identifier is never recorded is now stated three times."}
+  - {by: token-efficiency, class: advisory, note: "`guidelines/routing.md:51`: The bullet \"A result kind no catalogued engine produces is recorded as unproduced, and the ask is brought to the member\" repeats two lines in the same file."}
+  - {by: token-efficiency, class: advisory, note: "`backlog/group-configuration-reader-at-the-kernel-pin.md` § Why It Matters: \"Changes and Assumptions are reviewed, and restatements are not shared\" repeats the two defaults that § What has just given: \"(default on)\" and \"(default off)\"."}
+  - {by: token-efficiency, class: advisory, note: "`patterns/repeatable-procedure/acting-as-the-steward.md:54, 59, 68`: In the § Example commands, the line breaks were collapsed."}
+  - {by: ratification-backing, class: violation, note: "`decisions/2026/12/2026-12-09-the-steward-routes-automatically-and-reports-each-route.md:9`: The `ratified` mark still holds `stated_at: \"2026-12-09T07:40:00Z\"`."}
+  - {by: ratification-backing, class: advisory, note: "`decisions/2026/12/2026-12-09-sharing-an-asks-restatement-is-an-option-that-never-holds-routing.md:9`: The mark's `stated_at: \"2026-12-09T09:00:00Z\"` is earlier than 446f076, which added the paragraphs under both option headings."}
+  - {by: ratification-backing, class: advisory, note: "`.claude/guard-reports/2026-12-09-steward-routing-online.description.md`, § Questions 4 and § What Changed: Question 4 still says \"Open\", and \"Two Decisions, both ratified as stated to an agent\" does not yet match the marks."}
+  - {by: intake-completeness, class: violation, note: "`.claude/guard-reports/2026-12-09-steward-routing-online.description.md`, § Questions Asked of the Ratifier item 4, and § What Changed line 27: Item 4 still says \"Open\", but the maintainer has since approved the edited text of …"}
+  - {by: intake-completeness, class: violation, note: "Same description file, § Requested, row \"Review battery fix list, section A (items 1–14)\": The row gives only item numbers and commits."}
+  - {by: external-claims, class: advisory, note: "`.engine-review.yaml:56`: The sentence \"Both IDs are in models.dev (read 2026-12-08); neither has been run.\" is copied word for word from the kernel's engine template."}
+  - {by: decision-retrospective, class: violation, note: "`src/steward_convergence_engine/record_commits.py:3-6` (with `guidelines/reception-and-the-request-log.md` § The Request Log and the deleted `backlog/routing-events-committed-as-they-occur.md`): The retired item left \"which branch the …"}
+  - {by: decision-retrospective, class: violation, note: "`backlog/messages-send-checks-the-engine-catalog.md` (deleted): Context to Resume held an open question: \"whether `send` should also require a routing decision for the ask, rather than only a catalogued engine\"."}
+  - {by: decision-retrospective, class: advisory, note: "`patterns/repeatable-procedure/acting-as-the-steward.md` § Each Request, with `patterns/interface/steward-route-commands.md` § Exit Codes: Exit 2 now covers \"an event that cannot be committed\", and `RecordNotCommitted` says the record …"}
+  - {by: decision-retrospective, class: advisory, note: "`src/steward_convergence_engine/registries.py:14-25` (also used by `routing/group_workspace.py` `require_outside_the_steward`): Guidance is missing."}
+  - {by: reference-integrity, class: advisory, note: "`patterns/interface/steward-route-commands.md:43`: \"A workspace that is, or holds, the steward's own repository is refused.\" repeats a rule that `guideline:routing` § The Routing Tool owns."}
+  - {by: reference-integrity, class: advisory, note: "`patterns/data-shape/request-log-event.md:47` (`harness` (`claude-code` or `opencode`)) and `patterns/interface/steward-route-commands.md:39` (`--harness`): Both list the harness values without naming the record that owns the list of …"}
+  - {by: reference-semantics, class: violation, note: "`guidelines/routing.md:50` (§ The Routing Tool) and `patterns/repeatable-procedure/acting-as-the-steward.md:29` (Bringing the Steward Online, step 2): Both lines send the reader to the kernel's …"}
+  - {by: reference-semantics, class: advisory, note: "`patterns/repeatable-procedure/acting-as-the-steward.md:36` (Each Request, step 3): The step says that when the two classifiers disagree, the session asks a clarifying question \"and classify again from the answer, before routing\", and …"}
+  - {by: standards-conformance, class: violation, note: "`src/steward_convergence_engine/messages/steward_mail.py:164-165` (test: `tests/test_steward_messages.py:262`): This change adds a commit of the queue when `read_engine_mail` rejects mail."}
+  - {by: standards-conformance, class: violation, note: "`src/steward_convergence_engine/registries.py:18-26`: `read_steward_vocabulary` is new and is only exercised through the success path (`test_the_event_kinds_are_the_registrys`)."}
+  - {by: standards-conformance, class: violation, note: "`patterns/interface/steward-route-commands.md:9` and `patterns/data-shape/request-log-event.md:9` (`related_paths`): The pattern template defines `related_paths` as \"the code that reads or writes the shape\"."}
+  - {by: standards-conformance, class: violation, note: "`src/steward_convergence_engine/routing/cli.py:7-8` (module docstring): The docstring repeats the exit codes, against CLAUDE.md \"Reference, don't restate\"."}
+  - {by: standards-conformance, class: advisory, note: "`patterns/repeatable-procedure/acting-as-the-steward.md:54, 59, 68` (§ Example): In the example commands, line breaks after `\\` have been turned into runs of spaces."}
+  - {by: standards-conformance, class: advisory, note: "`src/steward_convergence_engine/registries.py:14`, used at `routing/group_workspace.py:15,24`: `STEWARD_ROOT`, the steward checkout's root, is defined in the registries reader."}
+  - {by: standards-conformance, class: advisory, note: "`src/steward_convergence_engine/identifiers.py:1,8`: The `require_*` functions follow two conventions."}
+  - {by: ruling-conformance, class: violation, note: "`src/steward_convergence_engine/messages/steward_mail.py:61` (`commit_queue`), against `guidelines/reception-and-the-request-log.md:38`: The new guideline line says the steward commits \"each event, message and acknowledgement as it is …"}
+  - {by: ruling-conformance, class: violation, note: "`src/steward_convergence_engine/routing/engine_sessions.py:25` (`HARNESS_COMMANDS`, used by `start` at :76), against `guideline:engine-sessions` § Running a Session (\"auto mode by default. A group may configure another mode\"), backed by …"}
+  - {by: ruling-conformance, class: escalation, note: "`src/steward_convergence_engine/routing/engine_sessions.py:58,113` (`start_engine_session`, `stop_engine_session`): Question: must `steward-route start` and `stop` require the session to hold the request, as every writing command of …"}
+  - {by: ruling-conformance, class: advisory, note: "`decisions/2026/12/2026-12-09-the-steward-routes-automatically-and-reports-each-route.md:14` (`revises` entry for db7b876a, `section: Consequences`): Only the second Consequences bullet of …"}

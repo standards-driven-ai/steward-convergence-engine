@@ -1,0 +1,39 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a25b02-c5db-7087-8735-aed55fd91e1f
+ran_at: 2026-12-09T13:14:00Z
+branch: steward/routing-online
+mode: agentic
+lint:
+  findings: {}
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: reference-integrity, class: violation, note: "`guidelines/reception-and-the-request-log.md` § The Request Log (2nd changed bullet, \"by whoever § Who Merges names\"): The bare \"§ Who Merges\" does not say which file it means."}
+  - {by: reference-integrity, class: advisory, note: "`src/steward_convergence_engine/configuration/preferences.py`, the `StewardPreferences.pull_requests_merged_by` comment (\"maintainer or steward\") and the `pull_requests_merged_by_in` docstring (\"`maintainer` or `steward`\"): These copy …"}
+  - {by: decision-retrospective, class: advisory, note: "`src/steward_convergence_engine/configuration/preferences.py:54` (with `registries/steward-configuration-options.md:20-21`): Nothing records the gap left when a group-only option has to be built before the kernel can classify options."}
+  - {by: decision-retrospective, class: advisory, note: "`registries/steward-configuration-options.md:21`: No standard says when an option is `other` rather than `advanced`, and the choice here is not recorded."}
+  - {by: decision-retrospective, class: advisory, note: "`decisions/2026/12/2026-12-09-the-request-log-goes-on-a-side-branch-per-request.md:50` (Consequences; also `request_log_branches.py`): No guidance says when the steward removes a request's worktree."}
+  - {by: versioning-semantics, class: violation, note: "`decisions/2026/12/2026-12-09-the-request-log-goes-on-a-side-branch-per-request.md:18` (with lines 31-32): This round names `decision:2026-11-27-one-pull-request-per-request-per-repository` (df74ec28) only in `related_records`."}
+  - {by: standards-conformance, class: violation, note: "`src/steward_convergence_engine/routing/operations.py:181` (`open_request`, the new `require_identifier(\"request\", request)`) and `src/steward_convergence_engine/request_log_branches.py:85-86` (`side_branch_name(request)`, which now …"}
+  - {by: standards-conformance, class: escalation, note: "`src/steward_convergence_engine/configuration/preferences.py:54-56` (`pull_requests_merged_by_in(configuration)` reads with `member_uuid=None`), with `registries/steward-configuration-options.md` row `other`"}
+  - {by: standards-conformance, class: advisory, note: "The branch-name placeholder, which differs across the changed lines (naming)"}
+  - {by: reference-semantics, class: violation, note: "`guidelines/reception-and-the-request-log.md:40`: \"by whoever § Who Merges names\" is a bare section reference, so it points at a § Who Merges in this guideline, and this guideline has no such section."}
+  - {by: reference-semantics, class: violation, note: "`decisions/2026/12/2026-12-09-the-request-log-goes-on-a-side-branch-per-request.md:31`, `guidelines/reception-and-the-request-log.md:40`, `guidelines/merging-and-changes.md:57`: All three lines cite …"}
+  - {by: ruling-conformance, class: violation, note: "`decisions/2026/12/2026-12-09-the-request-log-goes-on-a-side-branch-per-request.md:31` (§ Decision, bullet 3), and the guideline line it backs, `guidelines/reception-and-the-request-log.md:40`: This diff now makes the request-log branch …"}
+  - {by: ruling-conformance, class: advisory, note: "`guidelines/merging-and-changes.md:56` (§ What the Steward Commits Directly): The line says \"commits its operational records directly, with no person's review\"."}
+  - {by: ruling-conformance, class: advisory, note: "Three places state the merge option over different spans"}
