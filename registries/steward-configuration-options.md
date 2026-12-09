@@ -20,6 +20,6 @@ The steward's own options of the group's `group-configuration.yaml`, which sit u
 
 Initialization's other first-tier questions are answered by settings with homes of their own, so they are not repeated here:
 
-- **Where the group workspace lives:** this machine's workspace directory and `members_and_grants_workspace_uuid` in each repository's `.engine-lint.yaml` (the kernel's `guideline:members-and-grants` § Where Members and Grants Are Read). For routing, the steward's machine setting names it, written by `steward-route workspace set-group` (`guideline:routing` § The Routing Tool); the path always comes from this machine's workspace directory.
+- **Where the group workspace lives:** for routing, `guideline:routing` § The Routing Tool, named with the command in `pattern:steward-route-commands`; for members and grants, the kernel's `guideline:members-and-grants` § Where Members and Grants Are Read.
 - **Who signs each Change:** `change_signer` (`person` or `none`) in the repository's `.engine-review.yaml`, cascading by directory (the kernel's `registry:configuration-keys`).
 - **Whether to read a Decision before ratifying it, or state it to an agent:** the kernel's own option, `set_at_initialization.ratification`.
