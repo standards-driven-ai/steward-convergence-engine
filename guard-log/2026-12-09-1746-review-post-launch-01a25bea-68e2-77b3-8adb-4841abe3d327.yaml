@@ -1,0 +1,29 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a25bea-68e2-77b3-8adb-4841abe3d327
+ran_at: 2026-12-09T17:46:00Z
+branch: review/post-launch
+mode: agentic
+reviewed_head: 8be9ca10d3c888bcb118fb83d8e2637844e8cbe0
+lint:
+  findings: {}
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: decision-retrospective, class: advisory, note: "backlog item called rules in force gaps; existing rules and true gaps separated"}
+  - {by: standards-conformance, class: advisory, note: "incident account in What; moved to Context to Resume"}
+  - {by: ruling-conformance, class: advisory, note: "merge wording left out the configured-steward option; stated"}

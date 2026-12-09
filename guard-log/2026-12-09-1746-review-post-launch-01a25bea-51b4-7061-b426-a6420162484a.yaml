@@ -1,0 +1,31 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a25bea-51b4-7061-b426-a6420162484a
+ran_at: 2026-12-09T17:46:00Z
+branch: review/post-launch
+mode: agentic
+reviewed_head: 95c36a6d6e78eaf20821a3ffe212d7d7e91c6733
+reviewed_since: 36d170fad2d76855f6cc912bf4602266d33c4d50
+lint:
+  findings: {}
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: standards-conformance, class: violation, note: "guideline template at schema version 2 kept version 1 guidance; templates re-copied from the pinned kernel"}
+  - {by: ruling-conformance, class: violation, note: "guideline template put backing Decisions in related_records; re-copied"}
+  - {by: reference-integrity, class: violation, note: "copied templates restated stale kernel guidance; re-copied"}
+  - {by: versioning-semantics, class: violation, note: "template version line raised without its guidance; re-copied"}
