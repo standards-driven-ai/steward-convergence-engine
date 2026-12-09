@@ -13,8 +13,10 @@ from convergence_engine_kernel.group_configuration.reading import TIERS_REGISTRY
 from convergence_engine_kernel.group_configuration.settings import GroupConfiguration
 from convergence_engine_kernel.kernel_data import read_vocabulary
 
+from steward_convergence_engine.registries import steward_registry_path
+
 STEWARD_SLUG = "steward"
-OPTIONS_REGISTRY = Path("registries") / "steward-configuration-options.md"
+OPTIONS_REGISTRY = "steward-configuration-options"
 REVIEW_CHANGES_AND_ASSUMPTIONS = f"engines.{STEWARD_SLUG}.set_at_initialization.review_changes_and_assumptions"
 SHARE_RESTATED_ASKS = f"engines.{STEWARD_SLUG}.set_at_initialization.share_restated_asks"
 
@@ -33,7 +35,7 @@ def steward_options(registry_text: str, tiers: frozenset[str]) -> dict[str, Opti
 
 def options_with_the_stewards(steward_root: Path) -> dict[str, Option]:
     """The kernel's options and the steward's, the set a group configuration is checked and read against."""
-    registry_text = (steward_root / OPTIONS_REGISTRY).read_text(encoding="utf-8")
+    registry_text = steward_registry_path(OPTIONS_REGISTRY, steward_root).read_text(encoding="utf-8")
     return kernel_options() | steward_options(registry_text, read_vocabulary(TIERS_REGISTRY))
 
 

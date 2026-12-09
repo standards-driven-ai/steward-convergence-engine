@@ -53,7 +53,7 @@ agent_models:
     guard-explain-back-reader-a: claude-haiku-5-5
     guard-explain-back-reader-b: claude-sonnet-5-5
   # Every reviewer on OpenCode runs on Kimi K3.1 Pro (guideline:model-pinning § Guardrail Reviewers), except the second blind
-  # reader, on GLM-5.4, so the two readers run on different models there too. Both IDs are in models.dev (read 2026-12-08); neither has been run.
+  # reader, on GLM-5.4, so the two readers run on different models there too. Both IDs are in the model catalog OpenCode reads, per that § Guardrail Reviewers; neither has been run.
   # As the kernel's engine template writes it (kernel_data/templates/engine-repository/dot-engine-review.yaml.tmpl at the pinned commit).
   by_harness:
     opencode: moonshotai/kimi-k3.1-pro

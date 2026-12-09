@@ -1,14 +1,16 @@
-"""The identifiers the steward's records carry: a request's or an ask's, and a member's."""
+"""The identifiers the steward's records carry: a request's or an ask's, a member's, and a steward session's. Each check
+returns the value it checked."""
 
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.identity import uuid_version
 from convergence_engine_kernel.messages.compose import IDENTIFIER
 
 
-def require_identifier(name: str, value: str) -> None:
+def require_identifier(name: str, value: str) -> str:
     """A request's or an ask's identifier: a UUID or a slug, as the kernel's message header takes it."""
     if not IDENTIFIER.match(value):
         raise InvalidArgument(f"the {name} `{value}` is not an identifier (a UUID or a slug)")
+    return value
 
 
 def require_member_uuid(name: str, value: str) -> str:

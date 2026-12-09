@@ -25,7 +25,6 @@ from convergence_engine_kernel.messages.operations import QUEUE_VARIABLE, REQUES
 
 from steward_convergence_engine.messages.holders import NotTheHolder, take_hold
 from steward_convergence_engine.record_commits import commit_records
-from steward_convergence_engine.registries import STEWARD_ROOT
 from steward_convergence_engine.routing import cli
 from steward_convergence_engine.routing.catalog import RoutableEngine, engines_producing, routable_engines
 from steward_convergence_engine.routing.engine_sessions import (
@@ -65,6 +64,7 @@ from steward_convergence_engine.routing.request_log import (
     event_kinds,
     read_events,
 )
+from steward_convergence_engine.steward_root import STEWARD_ROOT
 
 WORKSPACE = "4f1c2a9e-0000-4000-8000-00000000beef"
 OTHER_WORKSPACE = "4f1c2a9e-0000-4000-8000-00000000cafe"

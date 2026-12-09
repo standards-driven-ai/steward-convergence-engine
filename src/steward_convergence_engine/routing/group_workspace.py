@@ -15,7 +15,7 @@ from pathlib import Path
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.machine_settings import machine_group_workspace
 
-from steward_convergence_engine.registries import STEWARD_ROOT
+from steward_convergence_engine.steward_root import STEWARD_ROOT
 
 REQUEST_LOG_DIRECTORY = "request-log"
 

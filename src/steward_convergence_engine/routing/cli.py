@@ -4,8 +4,7 @@ The steward session decides how each ask is routed; this tool lists the engines 
 requests, records each routing decision, each ask no engine produces and each correction, and starts, lists and stops
 the engines' sessions. The command contract: `pattern:steward-route-commands`.
 
-Exit codes: 0 done; 2 refused (an argument, the log, or a group workspace this machine does not name or find); 3 no catalogued engine
-produces the result kind: the ask was recorded as unproduced and goes to the member.
+Exit codes: `pattern:steward-route-commands` § Exit Codes.
 """
 
 import argparse

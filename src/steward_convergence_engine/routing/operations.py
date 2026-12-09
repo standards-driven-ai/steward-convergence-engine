@@ -54,8 +54,8 @@ def _text(name: str, value: str) -> str:
     return value.strip()
 
 
-def require_steward_session(log: RoutingLog) -> None:
-    require_session_uuid(log.session_uuid)
+def require_steward_session(log: RoutingLog) -> str:
+    return require_session_uuid(log.session_uuid)
 
 
 def write_event(log: RoutingLog, request: str, fields: dict[str, Any]) -> str:

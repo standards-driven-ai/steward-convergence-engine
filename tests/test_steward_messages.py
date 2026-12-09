@@ -271,6 +271,8 @@ def test_unreadable_mail_is_rejected_where_the_engine_sees_it(log_root: Path) ->
     assert "framing_check" in reasons["0190b8a0-0000-7000-a000-000000000003"]
     assert "header" in reasons["0190b8a0-0000-7000-a000-000000000004"]
     assert acknowledgement(log_root, "0190b8a0-0000-7000-a000-000000000004")["outcome"] == REJECTED
+    assert COMMITS[-1] == ([log_root / QUEUE / REQUEST], f"Request log: engine messages rejected for request {REQUEST}")
+    assert len(COMMITS) == 2  # the hold, then the rejections together
 
 
 def test_a_gap_holds_later_mail_until_it_arrives(log_root: Path) -> None:
