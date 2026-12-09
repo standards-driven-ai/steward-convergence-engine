@@ -29,8 +29,8 @@ Request-log commits stay in this machine's checkout (`decision:2026-12-09-reques
 ## Context to Resume
 
 - Each write commits only what the steward wrote (`guideline:reception-and-the-request-log` § The Request Log); who commits engines' own messages is open (`backlog:who-commits-engines-own-messages`).
-- Two hosts pushing to one branch can race. The holder epoch already serializes the writers of one request (`guideline:messages-between-steward-and-engines` § Holding a Request), and events are files that are only ever added, so a rebase before a push does not conflict.
+- Two hosts pushing to one branch can race. The holder epoch already serializes the writers of one request (`guideline:messages-between-steward-and-engines` § Holding a Request), and events are files that are only ever added, so a merge before a push does not conflict.
 
 ## Intended Shape
 
-**Target:** every committed record reaches the group workspace's shared default branch: the steward pushes after it commits, rebasing onto the remote first, and reports a failed push as an error naming the commits that were not pushed. **Trigger:** before a second host writes to the group's request log, or before a lost machine has to be recovered from. **Gap meanwhile:** the request log lives only in this machine's checkout until someone pushes the group workspace's default branch by hand.
+**Target:** every committed record reaches the group workspace's shared default branch: the steward pushes after it commits, merging the remote's default branch first, never rebasing or force-pushing, and reports a failed push as an error naming the commits that were not pushed. **Trigger:** before a second host writes to the group's request log, or before a lost machine has to be recovered from. **Gap meanwhile:** the request log lives only in this machine's checkout until someone pushes the group workspace's default branch by hand.

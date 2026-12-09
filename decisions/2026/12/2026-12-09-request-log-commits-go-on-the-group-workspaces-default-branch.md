@@ -7,6 +7,7 @@ scope: repository
 decided_on: 2026-12-09
 concerns: [change-control]
 decision_form: directive
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-09, stated_at: "2026-12-09T12:30:48Z"}
 extends:
   - {record_kind: decision, record_uuid: cb9eed39-8f9c-4b21-947c-d1b2dbed7834, record_title: "The request log is a record of events in the group workspace, built to be shared across hosts"}
 ---
@@ -21,7 +22,8 @@ extends:
 
 - The steward commits request-log records on the group workspace's default branch, in this machine's checkout.
 - `steward-route` and `steward-messages` refuse a checkout that is on any other branch.
-- Nothing is pushed until pushing is built (`backlog:request-log-commits-reach-the-shared-default-branch`).
+- Records reach the shared default branch by merging: where hosts' records diverge they are merged, never rebased, and the default branch's history is never rewritten or force-pushed.
+- Nothing is pushed until pushing is built (`backlog:request-log-commits-reach-the-shared-default-branch`); when it is built, it merges and never force-pushes.
 
 The rules: `guideline:reception-and-the-request-log` § The Request Log.
 
