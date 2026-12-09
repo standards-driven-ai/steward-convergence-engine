@@ -3,8 +3,7 @@
 The kernel names that workspace in this machine's settings (`engine-config machine set-group-workspace`) and finds it
 through the machine's workspace directory (`convergence_engine_kernel.machine_settings`). A workspace not named, or not
 found, is refused with the command to run, never guessed at (`guideline:routing` § The Routing Tool). Its checkout must
-be on the workspace's default branch, where the steward commits what it writes; nothing is pushed yet
-(`backlog:request-log-commits-reach-the-shared-default-branch`).
+be on the workspace's default branch (`guideline:reception-and-the-request-log` § The Request Log).
 
 Effects: reads the kernel's machine settings and workspace directory, and the named workspace through git.
 """
@@ -39,7 +38,8 @@ def require_outside_the_steward(root: Path, steward_root: Path = STEWARD_ROOT) -
 
 
 def require_on_default_branch(root: Path, default_branch: str) -> Path:
-    """The checkout, when it has its default branch checked out (the remote's name, `origin/main`, read as `main`)."""
+    """The checkout, when it has its default branch checked out. Assumes the kernel gives that branch as its local name or
+    as `origin/<name>`; a branch of a remote named otherwise is refused."""
     expected = default_branch.removeprefix("origin/")
     checked_out = subprocess.run(
         ["git", "-C", str(root), "symbolic-ref", "-q", "--short", "HEAD"], capture_output=True, text=True, check=False

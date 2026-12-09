@@ -26,7 +26,7 @@ The commands' arguments and output: `pattern:steward-route-commands`, and `guide
 ### Bringing the Steward Online (once per machine)
 
 1. **Name the group workspace.** `task config -- machine set-group-workspace <the group workspace's checkout>`, then `task config -- machine show` to see it resolve and the host UUID minted (the kernel's `guideline:configuration` § This Machine's Settings). Until it resolves, the steward does not route (`guideline:initialization-and-installs` § Bringing a Steward Online).
-2. **Catalogue each installed engine**: `uv run --frozen engine-catalog read-engine <its checkout>`, or `engine-catalog fetch <a published list>` (the kernel's `guideline:finding-what-other-engines-provide` § Fetching Catalogs). `task route -- catalog` then lists every engine with the result kinds it produces and the bounds it states.
+2. **Catalogue each installed engine**: `uv run --frozen engine-catalog read-engine <its checkout>`, or `engine-catalog fetch <a published list>` (the kernel's `guideline:finding-what-other-engines-provide` § Before Building a Tool or a Standard for `read-engine`, § Fetching Catalogs for `fetch`). `task route -- catalog` then lists every engine with the result kinds it produces and the bounds it states.
 3. **Set the first-tier options with the member** (`registry:steward-configuration-options`), including `share_restated_asks`.
 
 ### Each Request
@@ -38,7 +38,7 @@ The commands' arguments and output: `pattern:steward-route-commands`, and `guide
 5. **Start the run.** `task messages -- --request … --session-uuid … hold`, `task messages -- --request … --session-uuid … send <engine> ask --ask … --body …`, then `task route -- --session-uuid … start --request … --engine …`, which starts the engine's session and prints the command to attach to it.
 6. **Report** the route to the member as the run starts, with the attach command (`guideline:routing` § Routing Automatically). If the member corrects it, record the correction with `task route -- --session-uuid … correct --request … --decision … --result-kind … --engine … --reason … --corrected-by …`, adding `--bound-crossed <bound_slug>` when the route crossed a bound the first engine states (`task route -- catalog` lists them), and route the ask again from step 4.
 
-**When a write cannot be committed.** A command that exits 2 with "written but not committed" has written its record and left it in the group workspace's working tree. Commit the path it names by hand in the group workspace (`git -C <group workspace> commit -m "Request log: …" -- <path>`), so that no record is left uncommitted (`guideline:reception-and-the-request-log` § The Request Log). Never run the command again: events are only ever added, so running it again would write a second event.
+**When a write cannot be committed.** A command that exits 2 with "written but not committed" has written its record and left it in the group workspace's working tree. Commit the paths it names by hand in the group workspace (`git -C <group workspace> add -- <paths>`, then `git -C <group workspace> commit -m "Request log: …" -- <paths>`), so that no record is left uncommitted (`guideline:reception-and-the-request-log` § The Request Log). Never run the command again: events are only ever added, so running it again would write a second event.
 
 ## Example
 

@@ -7,6 +7,7 @@ standing: active
 related_records:
   - {record_kind: decision, record_uuid: 4e85d33c-1c21-4b49-b40f-9260b965ba5f, record_title: "Reception places every inbound message in a request before any session works on it"}
   - {record_kind: decision, record_uuid: cb9eed39-8f9c-4b21-947c-d1b2dbed7834, record_title: "The request log is a record of events in the group workspace, built to be shared across hosts"}
+  - {record_kind: decision, record_uuid: f8f77e32-0e6b-421a-b691-9f9e4dd0c02d, record_title: "The steward commits the request log on the group workspace's default branch, on this machine until pushing is built"}
 ---
 
 # Reception and the Request Log
@@ -35,7 +36,7 @@ How every inbound message from a person is placed in a request, and how the requ
 - It is a **record of events**: one file per event, each with its own time-ordered identifier, added and never edited. Events include a request opened, an ask added or amended, an ask's state changed, a run started or ended, a message placed (§ Reception), a holder changed (`guideline:messages-between-steward-and-engines` § Holding a Request), and a routing decision. Messages and their acknowledgements (`guideline:messages-between-steward-and-engines` § The Message Queue) are part of the same record.
 - **Current state is derived** by reading the events, and may be cached locally. It is never the thing of record.
 - **States belong to asks**, from the closed list in `registry:ask-states`. A request is active while any ask is in flight and quiet otherwise, since a request is never done (`guideline:routing` § Asks). A configurable way to retire requests quiet for a long time, and to archive old messages to save storage, will follow.
-- The steward's program **commits** each event, message and acknowledgement as it is written, on the group workspace's default branch in this machine's checkout. A message or acknowledgement it writes is committed with the request's whole queue, so engines' messages not yet committed go in the same commit. Nothing outside the request log goes in. A record it cannot commit is reported as an error naming it, never left uncommitted in silence. Commits are not yet pushed (`backlog:request-log-commits-reach-the-shared-default-branch`). Standards and settings still go through pull requests.
+- The steward's program **commits** each event, message and acknowledgement as it is written, on the group workspace's default branch in this machine's checkout, and nothing else with it. A record it cannot commit is reported as an error naming it, never left uncommitted in silence. Commits are not yet pushed (`backlog:request-log-commits-reach-the-shared-default-branch`). Standards and settings still go through pull requests.
 - **What is true only of one machine stays out of the record**: paths, process and terminal identifiers, a harness's session identifiers. These are kept beside the record, git-ignored, keyed by a host identifier, so a second host adds its own and disturbs nothing.
 - A request's entry carries what placing a message needs: a one-line intent summary, its participants, where its conversation is already happening, its open questions and whom each waits on.
 - Every event names the host and session that wrote it by identifier, never by path.

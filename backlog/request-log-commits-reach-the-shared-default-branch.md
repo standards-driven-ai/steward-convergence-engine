@@ -13,13 +13,14 @@ concerns: [change-control]
 related_records:
   - {record_kind: decision, record_uuid: cb9eed39-8f9c-4b21-947c-d1b2dbed7834, record_title: "The request log is a record of events in the group workspace, built to be shared across hosts"}
   - {record_kind: decision, record_uuid: 0b7cd3a2-ca59-4b76-b690-07fcf7348991, record_title: "The steward commits its operational records directly"}
+  - {record_kind: decision, record_uuid: f8f77e32-0e6b-421a-b691-9f9e4dd0c02d, record_title: "The steward commits the request log on the group workspace's default branch, on this machine until pushing is built"}
 ---
 
 # Request-log commits reach the group workspace's shared default branch
 
 ## What
 
-The steward commits each request-log record as it is written, on the group workspace's default branch, in this machine's checkout, and pushes nothing. `steward-route` and `steward-messages` refuse a checkout that is on any other branch (`routing.group_workspace.require_on_default_branch`). The commits never reach the shared default branch that other hosts read.
+Request-log commits stay in this machine's checkout (`decision:2026-12-09-request-log-commits-go-on-the-group-workspaces-default-branch`). They never reach the shared default branch that other hosts read.
 
 ## Why It Matters
 
@@ -27,8 +28,7 @@ The steward commits each request-log record as it is written, on the group works
 
 ## Context to Resume
 
-- The maintainer ruled on 2026-12-09 that commits go to the group workspace's default branch, local and unpushed, for now. This item records the remaining step.
-- Every write commits only the paths it wrote (`record_commits.commit_records`). A push after each commit, or in batches, would need its own failure handling: a push that fails must be loud and retried, never silently skipped (`guideline:reception-and-the-request-log` § The Request Log).
+- Each write commits only what the steward wrote (`guideline:reception-and-the-request-log` § The Request Log); who commits engines' own messages is open (`backlog:who-commits-engines-own-messages`).
 - Two hosts pushing to one branch can race. The holder epoch already serializes the writers of one request (`guideline:messages-between-steward-and-engines` § Holding a Request), and events are files that are only ever added, so a rebase before a push does not conflict.
 
 ## Intended Shape

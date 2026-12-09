@@ -27,9 +27,9 @@ A group that wants sessions to ask before acting, such as one working in a regul
 ## Context to Resume
 
 - Found by the review of the fixes on 2026-12-09.
-- Each harness names its modes differently: Claude Code uses `--permission-mode`, and OpenCode has its own settings. So the option needs a harness-neutral value that is mapped to each harness.
+- The option needs a harness-neutral value that is mapped to each harness.
 - The run's `run-started` event already records the exact `harness_command`. A configured mode would show up there with no new field.
 
 ## Intended Shape
 
-**Target:** an option `engines.steward.engine_session_mode`, in a tier below the first, with the default `auto`. `start` reads it through `configuration.preferences` and maps it to each harness's flags, and there is a test for each mode. **Trigger:** when a group asks for engine sessions to start in a mode other than auto. **Gap meanwhile:** every session starts in auto mode.
+**Target:** an option `engines.steward.advanced.engine_session_mode`, with the default `auto`. `start` reads it through `configuration.preferences` and maps it to each harness's flags, and there is a test for each mode. **Trigger:** when a group asks for engine sessions to start in a mode other than auto. **Gap meanwhile:** every session starts in auto mode.

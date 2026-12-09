@@ -26,10 +26,10 @@ If `send` requires the decision, an ask can never reach an engine without a reco
 
 ## Context to Resume
 
-- The question was first raised in the retired backlog item `messages-send-checks-the-engine-catalog`, whose catalog check is now built (`messages/cli.py`, `require_catalogued`). The review of the fixes on 2026-12-09 found the question had been dropped. The maintainer ruled that it should be carried here, not decided.
+- The question was first raised in the retired backlog item `messages-send-checks-the-engine-catalog`, whose catalog check is now built (`messages/cli.py`, `require_catalogued`). The review of the fixes on 2026-12-09 found the question had been dropped.
 - Requiring a decision would join two tools that are separate so far: `steward-messages` reads the request log's queue, and `steward-route` writes its events.
-- Kinds other than `ask` (`answer`, `cancel`, `status-request` and others) concern an ask that was already sent, so the question is only about `ask`.
+- The other kinds in the kernel's `registry:message-kinds` concern an ask that was already sent, so the question is only about `ask`.
 
 ## Intended Shape
 
-**Target:** a ruling by the maintainer. If the ruling is yes, `send … ask` refuses an ask with no `routing-decision` to that engine, unless a later `routing-correction` routes it there, and a test covers each case. **Trigger:** when an ask is first sent to an engine without a routing decision recorded for it, or on request. **Gap meanwhile:** the pattern's steps record the decision before sending, but nothing enforces it.
+**Target:** a ruling by the maintainer. If the ruling is yes, `send … ask` refuses an ask with no `routing-decision` to that engine, unless a later `routing-correction` routes it there, and a test covers each case. **Trigger:** when an ask is first sent to an engine without a routing decision recorded for it, or on request. **Gap meanwhile:** `pattern:acting-as-the-steward` § Each Request records the decision before sending, but nothing enforces it.
