@@ -5,7 +5,7 @@ title: "The steward session acts only as the steward"
 record_schema_version: 1
 scope: repository
 backlog_item_status: open
-categories: [gap]
+categories: [gap, debt]
 discovered_on: 2026-12-09
 discovered_by: "The maintainer's review of the 2026-12-09 launch session"
 trigger: "The next session that routes the group's requests across repositories"
@@ -19,12 +19,7 @@ related_records:
 
 ## What
 
-A session acting as the steward acts only as the steward: it routes each ask to the session of the repository that owns its result, logs each ask in the request log, and organizes the merges, and it never does the owning repository's work itself. On 2026-12-09, by the maintainer's review of that day's launch, the main session did not act solely as the steward. It edited, merged and ratified across the kernel, the standards repository and the engines directly, and coordinated agents itself, instead of routing each ask to the owning repository's session and organizing the merges as the steward. Concretely:
-
-- **Direct merges.** It merged pull requests itself rather than organizing their merge (`guideline:merging-and-changes` § Who Merges).
-- **Direct ratification.** It wrote ratification marks in other repositories rather than leaving each to the owning repository's session and the member's approval there.
-- **Agents briefed outside the request log.** It briefed agents directly, so their asks, routes and results are in no request's log (`guideline:reception-and-the-request-log` § The Request Log).
-- **No asks logged for the kernel or standards work.** The work it did in the kernel and the standards repository was never recorded as asks, so it was neither routed nor tracked to completion.
+A session acting as the steward acts only as the steward: it routes each ask to the session of the repository that owns its result logs each ask in the request log and organizes the merges, and it never does the owning repository's work itself. Two parts of that are not yet stated anywhere: `pattern:acting-as-the-steward` lists no step a steward never takes and does not cite `guideline:merging-and-changes` § Who Merges, and no rule speaks to a steward ratifying in another repository.
 
 ## Why It Matters
 
@@ -32,10 +27,15 @@ The request log is how the group sees what was asked, where it went and what cam
 
 ## Context to Resume
 
+- Where it came from: the maintainer's review of the 2026-12-09 launch session, which found that the main session edited, merged and ratified across the kernel, the standards repository and the engines directly, and coordinated agents itself. Concretely:
+  - **Direct merges.** It merged pull requests, which `guideline:merging-and-changes` § Who Merges already leaves to the maintainer until open source, unless the group sets `other.pull_requests_merged_by` to `steward`, when the steward merges the pull requests whose merge it organizes. The rule existed and was not consulted.
+  - **Direct ratification.** It wrote ratification marks in other repositories rather than leaving each to the owning repository's session and the member's approval there. No rule yet speaks to this.
+  - **Agents briefed outside the request log.** It briefed agents directly, so their asks, routes and results are in no request's log. `guideline:reception-and-the-request-log` § The Request Log already places every inbound message in a request. The rule existed and was not consulted.
+  - **No asks logged for the kernel or standards work.** The work it did in the kernel and the standards repository was never recorded as asks, so it was neither routed nor tracked to completion.
 - How a routing session works: `pattern:acting-as-the-steward`; the rules it applies: `guideline:routing`, `guideline:reception-and-the-request-log`, `guideline:merging-and-changes`.
 - Who merges until open source: `decision:2026-11-25-the-maintainer-merges-until-merging-is-configured-per-engine`.
-- Open: how a session tells when it has stopped acting as the steward, and what it does when an owning repository has no session running.
+- Open: why the existing rules went unconsulted, how a session tells when it has stopped acting as the steward, and what it does when an owning repository has no session running.
 
 ## Intended Shape
 
-`pattern:acting-as-the-steward` states what the steward never does itself (edit, ratify or merge in another repository, or brief an agent outside the request log), and every ask, the kernel's and the standards repository's included, is opened, routed and tracked with `task route` and `task messages`. A check, where one is decidable, flags a steward session's commits outside its own repository and request log.
+`pattern:acting-as-the-steward` states what the steward never does itself (edit or ratify in another repository, merge there unless the group has set the steward to merge, or brief an agent outside the request log), and cites § Who Merges, and every ask, the kernel's and the standards repository's included, is opened, routed and tracked with `task route` and `task messages`. A check, where one is decidable, flags a steward session's commits outside its own repository and request log.
