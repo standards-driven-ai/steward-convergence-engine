@@ -1,0 +1,34 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a25b9e-cc5e-75dc-8b56-6c0f77ce446a
+ran_at: 2026-12-09T16:24:00Z
+branch: steward/routing-online
+mode: agentic
+lint:
+  findings:
+    DECISION_PRINCIPLES: 1
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: external-claims, class: violation, note: "Re-run over f9fc6f6..eb56493. `guidelines/reception-and-the-request-log.md` § The Request Log cited this engine's own guideline as the kernel's for queue naming; now cites the kernel's `pattern:engine-message` § Where It Is Kept (3afee91)."}
+  - {by: external-claims, class: violation, note: "`guidelines/messages-between-steward-and-engines.md` § Delivery and `backlog/request-log-commits-reach-the-shared-default-branch.md` stated kernel queue facts uncited; now cite the kernel's `guideline:engine-messages` § Where Messages Are Kept (3afee91)."}
+  - {by: reference-integrity, class: violation, note: "§ Delivery restated the kernel's queue layout; trimmed to the delivery guarantee with a citation (3afee91)."}
+  - {by: token-efficiency, class: advisory, note: "§ Delivery ordering bullet carried naming rationale; shortened (3afee91)."}
+  - {by: intake-completeness, class: violation, note: "PR description still showed bounds as Done, the queue-name ask as Deferred to a retired item and pin 5c04237; § Requested rows updated and the four asks added with states."}
+  - {by: intake-completeness, class: advisory, note: "`backlog/resuming-steward-sessions-after-a-restart.md` tracked the last sequence seen; now the last message UUID acknowledged (3afee91)."}
+  - {by: decision-retrospective, class: advisory, note: "Gap detection given up by the kernel's queue-naming Decision was not stated; § Delivery names it under Loss is loud with `backlog:queue-detects-a-message-still-to-arrive`, and `backlog/distributed-steward-engine-messaging.md` item 4 now cites the Decision (453604f)."}
+  - {by: ruling-conformance, class: advisory, note: "`mail` help still said `any gap`; removed (453604f)."}
