@@ -28,7 +28,7 @@ Until someone commits them, engines' messages exist only in this machine's worki
 
 - Commit 6f5c97f changed the steward from committing the request's whole queue, engines' messages included, to committing only its own records, and left this question open.
 - Who could commit them: the steward, the engine's session, or another tool.
-- Constraints: the steward commits only what it wrote; only the request's holder writes for the steward (`guideline:messages-between-steward-and-engines` § Holding a Request); `engine-signal` is the engines' writer.
+- Constraints: the steward commits only what it wrote; only the request's holder writes for the steward (`guideline:messages-between-steward-and-engines` § The Steward's Tool); `engine-signal` is the engines' writer.
 
 ## Intended Shape
 

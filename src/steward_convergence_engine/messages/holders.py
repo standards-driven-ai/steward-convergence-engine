@@ -1,9 +1,8 @@
 """Which steward session holds a request, and the request's holder epoch.
 
-Each change of holder is an event in the request log, added and never edited:
-`{log}/holders/{request}/{epoch, six digits}-{holder_event_uuid}.yaml`. Taking the hold writes the next epoch's file
-under the directory's lock, so on one machine exactly one session takes each epoch. The highest epoch names the
-holder; where two hosts' merged records hold the same epoch, the file whose name sorts first does.
+Each change of holder is an event in the request log, named and taken as `guideline:messages-between-steward-and-engines`
+§ The Steward's Tool (`hold`) says. The highest epoch names the holder. Two events at one epoch, which only hosts'
+merged records could hold, are refused as unresolved (`backlog:distributed-steward-engine-messaging`).
 """
 
 import datetime
@@ -20,7 +19,7 @@ from steward_convergence_engine.identifiers import require_identifier, require_s
 from steward_convergence_engine.record_commits import CommitRecords
 
 HOLDERS = "holders"
-_EPOCH_NAME = re.compile(r"^\d{6}-[0-9a-f-]{36}\.yaml$")
+_HOLDER_EVENT_NAME = re.compile(r"^\d{6}-[0-9a-f-]{36}\.yaml$")
 
 
 class NotTheHolder(KernelError):
@@ -40,12 +39,17 @@ def _directory(log_root: Path, request: str) -> Path:
 
 def current_holder(log_root: Path, request: str) -> Holder | None:
     directory = _directory(log_root, request)
-    names = sorted(path.name for path in directory.iterdir() if _EPOCH_NAME.match(path.name)) if directory.is_dir() else []
+    names = sorted(path.name for path in directory.iterdir() if _HOLDER_EVENT_NAME.match(path.name)) if directory.is_dir() else []
     if not names:
         return None
     epoch = names[-1][:6]
-    first_at_epoch = next(name for name in names if name.startswith(epoch))
-    event = yaml.safe_load((directory / first_at_epoch).read_text(encoding="utf-8"))
+    at_epoch = [name for name in names if name.startswith(epoch)]
+    if len(at_epoch) > 1:
+        raise InvalidArgument(
+            f"request {request} has {len(at_epoch)} holder events at epoch {int(epoch)}; "
+            "which one holds is not resolved across hosts (backlog:distributed-steward-engine-messaging)"
+        )
+    event = yaml.safe_load((directory / at_epoch[0]).read_text(encoding="utf-8"))
     if not isinstance(event, dict) or not isinstance(event.get("session_uuid"), str):
         raise InvalidArgument(f"the holder event for epoch {int(epoch)} of request {request} cannot be read")
     return Holder(int(epoch), event["session_uuid"])
@@ -62,11 +66,14 @@ def take_hold(
 ) -> Holder:
     """Make `session_uuid` the holder at the next epoch, committing the event; a session already holding keeps its epoch."""
     require_session_uuid(session_uuid)
+    held = current_holder(log_root, request)
+    if held is not None and held.session_uuid == session_uuid:
+        return held
+    epoch = (held.epoch if held else 0) + 1
     with exclusive_lock(_directory(log_root, request)):
-        held = current_holder(log_root, request)
-        if held is not None and held.session_uuid == session_uuid:
-            return held
-        epoch = (held.epoch if held else 0) + 1
+        taken = current_holder(log_root, request)
+        if taken is not None and taken.epoch >= epoch:
+            raise NotTheHolder(f"another session took the hold of request {request} at epoch {epoch} first")
         event = {
             "holder_event_uuid": mint(),
             "request": request,

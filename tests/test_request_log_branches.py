@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.messages.compose import TO_ENGINE, TO_STEWARD
 from convergence_engine_kernel.messages.transport import DirectoryQueue, StreamAddress
 
@@ -123,5 +124,5 @@ def test_two_hosts_records_for_one_request_merge_without_conflict(workspace: Pat
     assert len([name for name in tree if f"/{TO_ENGINE}/messages/" in name]) == 2
     assert len([name for name in tree if "/acknowledgements/" in name]) == 2
     assert git(workspace, "status", "--porcelain") == ""
-    holder = current_holder(workspace / "request-log", REQUEST)
-    assert holder is not None and (holder.epoch, holder.session_uuid) == (1, "4f1c2a9e-0000-4000-8000-000000000001")
+    with pytest.raises(InvalidArgument, match="not resolved across hosts"):  # backlog:distributed-steward-engine-messaging
+        current_holder(workspace / "request-log", REQUEST)

@@ -26,7 +26,7 @@ from steward_convergence_engine.messages.steward_mail import (
     send_to_engine,
 )
 from steward_convergence_engine.routing.catalog import require_catalogued, routable_engines
-from steward_convergence_engine.routing.group_workspace import RequestLogCheckout, locate_request_log
+from steward_convergence_engine.routing.group_workspace import RequestLogCheckout, open_request_log
 
 EXIT_REFUSED = 2
 
@@ -66,12 +66,12 @@ def main(
     argv: list[str] | None = None,
     now: Callable[[], datetime.datetime] = lambda: datetime.datetime.now(datetime.UTC),
     mint: Callable[[], str] = mint_time_ordered_uuid,
-    locate_log: Callable[[], RequestLogCheckout] = locate_request_log,
+    open_log: Callable[[], RequestLogCheckout] = open_request_log,
 ) -> int:
     arguments = _parser().parse_args(argv)
     try:
-        located = locate_log()
-        session = StewardSession(located.log_root, arguments.request, arguments.session_uuid, now, mint, located.commit)
+        request_log = open_log()
+        session = StewardSession(request_log.log_root, arguments.request, arguments.session_uuid, now, mint, request_log.commit)
         if arguments.command == "environment":
             for name, value in engine_session_environment(session).items():
                 print(f"{name}={shlex.quote(value)}")

@@ -33,7 +33,7 @@ from convergence_engine_kernel.messages.kinds import message_kinds
 from convergence_engine_kernel.messages.operations import ACTED_ON, DEFERRED, QUEUE_VARIABLE, REJECTED, REQUEST_VARIABLE
 from convergence_engine_kernel.messages.transport import ACKNOWLEDGEMENTS, MESSAGES, AlreadyAcknowledged, DirectoryQueue, StreamAddress
 
-from steward_convergence_engine.messages import cli
+from steward_convergence_engine.messages import cli, holders
 from steward_convergence_engine.messages.holders import Holder, NotTheHolder, current_holder, require_holder, take_hold
 from steward_convergence_engine.messages.steward_mail import (
     QUEUE,
@@ -189,16 +189,28 @@ def test_two_sessions_taking_the_hold_at_once_get_different_epochs(log_root: Pat
     assert len(list((log_root / "holders" / REQUEST).iterdir())) == 1 + len(epochs)
 
 
-def test_two_hosts_holding_at_one_epoch_resolve_to_the_name_that_sorts_first(log_root: Path) -> None:
+def test_two_holder_events_at_one_epoch_are_refused_as_unresolved(log_root: Path) -> None:
     directory = log_root / "holders" / REQUEST
     directory.mkdir(parents=True)
-    for event_uuid, label in (("0190b8a0-0000-7000-9000-000000000002", "later"), ("0190b8a0-0000-7000-9000-000000000001", "first")):
+    for event_uuid, label in (("0190b8a0-0000-7000-9000-000000000001", "a"), ("0190b8a0-0000-7000-9000-000000000002", "b")):
         (directory / f"000001-{event_uuid}.yaml").write_text(yaml.safe_dump({"session_uuid": sid(label)}), encoding="utf-8")
-    assert current_holder(log_root, REQUEST) == Holder(1, sid("first"))
+    with pytest.raises(InvalidArgument, match="2 holder events at epoch 1; which one holds is not resolved across hosts"):
+        current_holder(log_root, REQUEST)
     (directory / "000002-0190b8a0-0000-7000-9000-000000000003.yaml").write_text(
-        yaml.safe_dump({"session_uuid": sid("later")}), encoding="utf-8"
+        yaml.safe_dump({"session_uuid": sid("b")}), encoding="utf-8"
     )
-    assert current_holder(log_root, REQUEST) == Holder(2, sid("later"))
+    assert current_holder(log_root, REQUEST) == Holder(2, sid("b"))
+
+
+def test_a_taker_whose_epoch_was_taken_meanwhile_is_refused(log_root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    holding(log_root, "first")
+    take_hold(log_root, REQUEST, sid("second"), HOST, lambda: NOW, minter(), record_commit)
+    reads = iter([Holder(1, sid("first"))])  # read before the second session's epoch 2 landed
+    real_read = holders.current_holder
+    monkeypatch.setattr(holders, "current_holder", lambda root, request: next(reads, None) or real_read(root, request))
+    with pytest.raises(NotTheHolder, match="at epoch 2 first"):
+        take_hold(log_root, REQUEST, sid("third"), HOST, lambda: NOW, minter(), record_commit)
+    assert len(list((log_root / "holders" / REQUEST).iterdir())) == 2
 
 
 @pytest.mark.parametrize("session_uuid", [" ", "steward-session-a", "0190b8a0-0000-7000-9000-000000000001"])

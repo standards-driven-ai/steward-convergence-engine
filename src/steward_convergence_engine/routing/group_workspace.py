@@ -42,8 +42,8 @@ class RequestLogCheckout:
     commit: CommitRecords  # commits on the side branch
 
 
-def locate_request_log() -> RequestLogCheckout:
-    """The request log in the steward's worktree of the group workspace this machine acts for."""
+def open_request_log() -> RequestLogCheckout:
+    """The request log in the steward's worktree of the group workspace this machine acts for, made the first time."""
     located = machine_group_workspace()
     assert located.root is not None and located.branch is not None  # machine_group_workspace refuses what it did not find
     side = open_side_branch(require_outside_the_steward(located.root), host_uuid(), located.branch)

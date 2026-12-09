@@ -29,8 +29,8 @@ Request-log commits stay on this host's side branch in this machine's checkout (
 ## Context to Resume
 
 - Each write commits only what the steward wrote (`guideline:reception-and-the-request-log` § The Request Log); who commits engines' own messages is open (`backlog:who-commits-engines-own-messages`).
-- Each host pushes only its own side branch, so no two hosts push one branch, and the files they add are new paths holding a UUID, so their pull requests merge without conflict (`guideline:reception-and-the-request-log` § The Request Log).
+- Each host pushes only its own side branch, so no two hosts push one branch, and the files they add are new paths holding a UUID, so their pull requests merge without conflict (`guideline:reception-and-the-request-log` § The Request Log), except two hosts' acknowledgements of one message (`backlog:kernel-message-queue-paths-for-a-shared-request-log`).
 
 ## Intended Shape
 
-**Target:** the steward pushes `request-log/<host_uuid>` and opens, or updates, its pull request to the group workspace's default branch, then merges it with a merge commit when it organizes the merge of the Change's related pull requests; never a fast-forward, a rebase or a force-push. A failed push or merge is an error naming the commits not merged. **Trigger:** when the steward organizes the merge of a Change's related pull requests. **Gap meanwhile:** the request log lives only on this machine's side branch, so a lost machine loses it and no other host sees it.
+**Target:** the steward pushes `request-log/<host_uuid>` and opens, or updates, its pull request to the group workspace's default branch, then merges it when it organizes the merge of the Change's related pull requests, as `guideline:reception-and-the-request-log` § The Request Log requires. A failed push or merge is an error naming the commits not merged. **Trigger:** when the steward organizes the merge of a Change's related pull requests. **Gap meanwhile:** the request log lives only on this machine's side branch, so a lost machine loses it and no other host sees it.

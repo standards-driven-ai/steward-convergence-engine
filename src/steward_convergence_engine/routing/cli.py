@@ -27,7 +27,7 @@ from steward_convergence_engine.routing.engine_sessions import (
     start_engine_session,
     stop_engine_session,
 )
-from steward_convergence_engine.routing.group_workspace import RequestLogCheckout, locate_request_log
+from steward_convergence_engine.routing.group_workspace import RequestLogCheckout, open_request_log
 from steward_convergence_engine.routing.operations import (
     Confirmation,
     NoEngineProducesKind,
@@ -105,7 +105,7 @@ def main(
     now: Callable[[], datetime.datetime] = lambda: datetime.datetime.now(datetime.UTC),
     mint: Callable[[], str] = mint_time_ordered_uuid,
     mint_session: Callable[[], str] = mint_standing_uuid,
-    locate_log: Callable[[], RequestLogCheckout] = locate_request_log,
+    open_log: Callable[[], RequestLogCheckout] = open_request_log,
     run_command: RunCommand = run_in_session_host,
 ) -> int:
     arguments = _parser().parse_args(argv)
@@ -136,8 +136,8 @@ def main(
                     print(f"steward-route: give {flags} together", file=sys.stderr)
                     return EXIT_REFUSED
         session_uuid = arguments.session_uuid or (mint_session() if arguments.command == "open" else "")
-        located = locate_log()
-        log = RoutingLog(located.log_root, session_uuid, host_uuid(), now, mint, located.commit)
+        request_log = open_log()
+        log = RoutingLog(request_log.log_root, session_uuid, host_uuid(), now, mint, request_log.commit)
         if arguments.command == "open":
             request = open_request(log, arguments.summary, arguments.participant, arguments.conversation)
             print(

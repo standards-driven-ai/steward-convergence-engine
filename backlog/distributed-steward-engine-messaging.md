@@ -81,7 +81,7 @@ Channels through which people reach the steward (the dedicated interface, chat, 
 
 ### Open questions
 
-- Which store grants the holder across hosts.
+- Which store grants the holder across hosts. Until one does, each host's side branch (`decision:2026-12-09-request-log-commits-go-on-the-group-workspaces-default-branch`) holds its own holder events, so two hosts can take the same epoch; once merged, the steward refuses such a request as unresolved.
 - Whether stewards of different groups use the same interface as a steward and its engines, or a narrower one.
 - How a remote engine obtains the request record an `ask` references, given that personal data may not enter an engine's repository.
 - What authenticates an engine to a steward on another host, and who issues the key.
