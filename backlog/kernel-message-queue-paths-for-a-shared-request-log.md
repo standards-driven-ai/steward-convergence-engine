@@ -11,14 +11,14 @@ discovered_by: "A steward engine session acting on review findings, 2026-12-09"
 trigger: "When the kernel change lands and the pin moves"
 concerns: [change-control]
 related_records:
-  - {record_kind: decision, record_uuid: f8f77e32-0e6b-421a-b691-9f9e4dd0c02d, record_title: "The steward commits the request log on a side branch per host, merged into the group workspace's default branch by pull request"}
+  - {record_kind: decision, record_uuid: f8f77e32-0e6b-421a-b691-9f9e4dd0c02d, record_title: "The request log goes on a side branch per request, merged with the request's other pull requests"}
 ---
 
 # The kernel's message queue returns the paths it writes, and no two hosts write the same acknowledgement
 
 ## What
 
-The kernel owns the message queue's layout (`guideline:messages-between-steward-and-engines` § The Message Queue). Two parts of it do not fit a request log that hosts merge (`decision:2026-12-09-request-log-commits-go-on-the-group-workspaces-default-branch`):
+The kernel owns the message queue's layout (`guideline:messages-between-steward-and-engines` § The Message Queue). Two parts of it do not fit a request log that hosts merge (`decision:2026-12-09-the-request-log-goes-on-a-side-branch-per-request`):
 
 - `DirectoryQueue.append_message` and `add_acknowledgement` do not return the path they write (`convergence_engine_kernel.messages.transport`, `DirectoryQueue`, at the pinned kernel commit `5c04237`), so the steward rebuilds it to commit it (`messages.steward_mail`, `message_path` and `acknowledgement_path`).
 - A message is named `{sequence}-{message_uuid}.md` and an acknowledgement `{message_uuid}.yaml` (`convergence_engine_kernel.messages.transport`, `DirectoryQueue`, at the pinned kernel commit `5c04237`). A message's name holds its own UUID, but two hosts can repeat a stream's sequence; two hosts acknowledging one message would write the same name.
@@ -29,7 +29,7 @@ A kernel layout change would leave the steward committing paths that do not exis
 
 ## Context to Resume
 
-- Origin: the side-branch ruling (`decision:2026-12-09-request-log-commits-go-on-the-group-workspaces-default-branch`) and Question 9 of https://github.com/standards-driven-ai/steward-convergence-engine/pull/1.
+- Origin: the side-branch ruling (`decision:2026-12-09-the-request-log-goes-on-a-side-branch-per-request`) and Question 9 of https://github.com/standards-driven-ai/steward-convergence-engine/pull/1.
 - Owner: the kernel (`convergence_engine_kernel.messages.transport`). The change is made there and reaches the steward when the pin moves; the steward renaming around it was declined (Question 9).
 - Constraints: every file the steward writes is a new path holding a UUID (`guideline:reception-and-the-request-log` § The Request Log); until the change lands, the steward's helpers must match the kernel's current names.
 - Open: how a stream is ordered when two hosts' messages share a sequence.

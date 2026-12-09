@@ -19,12 +19,14 @@ STEWARD_SLUG = "steward"
 OPTIONS_REGISTRY = "steward-configuration-options"
 REVIEW_CHANGES_AND_ASSUMPTIONS = f"engines.{STEWARD_SLUG}.set_at_initialization.review_changes_and_assumptions"
 SHARE_RESTATED_ASKS = f"engines.{STEWARD_SLUG}.set_at_initialization.share_restated_asks"
+PULL_REQUESTS_MERGED_BY = f"engines.{STEWARD_SLUG}.other.pull_requests_merged_by"
 
 
 @dataclass(frozen=True)
 class StewardPreferences:
     review_changes_and_assumptions: bool
     share_restated_asks: bool  # sharing never holds routing
+    pull_requests_merged_by: str  # maintainer or steward, for the group
     unresolved: str | None  # why the group workspace could not be read; the defaults then apply
 
 
@@ -49,9 +51,14 @@ def share_restated_asks_in(configuration: GroupConfiguration, member_uuid: str |
     return configuration.setting(SHARE_RESTATED_ASKS, member_uuid).value is True
 
 
+def pull_requests_merged_by_in(configuration: GroupConfiguration) -> str:
+    """Who merges a request's pull requests, the request log's among them: `maintainer` or `steward`, for the group."""
+    return str(configuration.setting(PULL_REQUESTS_MERGED_BY, None).value)
+
+
 def read_steward_preferences(steward_root: Path, member_uuid: str | None = None) -> StewardPreferences:
     """The member's review preferences, as the group workspace's default branch holds them."""
     settings = read_group_settings(steward_root, options_with_the_stewards(steward_root))
     review = review_changes_and_assumptions_in(settings.configuration, member_uuid)
     share = share_restated_asks_in(settings.configuration, member_uuid)
-    return StewardPreferences(review, share, settings.unresolved)
+    return StewardPreferences(review, share, pull_requests_merged_by_in(settings.configuration), settings.unresolved)

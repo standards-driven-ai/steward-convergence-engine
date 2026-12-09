@@ -1,7 +1,7 @@
-"""The steward's side branch of the group workspace, in its own worktree.
+"""A request's side branch of the group workspace, in the steward's own worktree for that request.
 
-The steward writes and commits the request log in its own worktree of the group workspace, on a side branch for this
-host, so the member's checkout is never disturbed. The side branch reaches the default branch only as a pull request,
+The steward writes and commits each request's log in its own worktree of the group workspace, on that request's side
+branch, so the member's checkout is never disturbed. The side branch is the request's pull request,
 merged with a merge commit (`guideline:reception-and-the-request-log` § The Request Log); nothing here merges, rebases
 or pushes.
 
@@ -28,7 +28,7 @@ class StewardWorktreeRefused(KernelError):
 class SideBranch:
     workspace_root: Path  # the member's checkout of the group workspace
     worktree: Path  # the steward's own worktree, on `branch`
-    branch: str  # request-log/<host_uuid>
+    branch: str  # request-log/<request>
     default_branch: str  # the local name of the workspace's default branch, the side branch's start
 
 
@@ -47,14 +47,14 @@ def local_branch_name(default_branch: str) -> str:
     return default_branch.removeprefix("origin/")
 
 
-def side_branch_name(host_uuid: str) -> str:
-    require_identifier("host", host_uuid)
-    return f"{SIDE_BRANCH_PREFIX}{host_uuid}"
+def side_branch_name(request: str) -> str:
+    require_identifier("request", request)
+    return f"{SIDE_BRANCH_PREFIX}{request}"
 
 
-def open_side_branch(workspace_root: Path, host_uuid: str, default_branch: str) -> SideBranch:
-    """The steward's worktree on this host's side branch, made from the default branch the first time."""
-    branch = side_branch_name(host_uuid)
+def open_side_branch(workspace_root: Path, request: str, default_branch: str) -> SideBranch:
+    """The steward's worktree on the request's side branch, made from the default branch the first time."""
+    branch = side_branch_name(request)
     default = local_branch_name(default_branch)
     worktree = workspace_root / WORKTREES_DIRECTORY / branch.replace("/", "-")
     if _git(workspace_root, "check-ignore", "-q", str(worktree)).returncode != 0:

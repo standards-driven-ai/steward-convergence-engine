@@ -15,9 +15,11 @@ from convergence_engine_kernel.group_configuration.settings import GroupConfigur
 from convergence_engine_kernel.machine_settings import set_group_workspace
 
 from steward_convergence_engine.configuration.preferences import (
+    PULL_REQUESTS_MERGED_BY,
     REVIEW_CHANGES_AND_ASSUMPTIONS,
     SHARE_RESTATED_ASKS,
     options_with_the_stewards,
+    pull_requests_merged_by_in,
     read_steward_preferences,
     review_changes_and_assumptions_in,
     share_restated_asks_in,
@@ -79,6 +81,16 @@ def test_a_configuration_setting_sharing_is_accepted_and_a_member_may_differ_fro
     assert share_restated_asks_in(configuration(files), MEMBER) is False
 
 
+def test_who_merges_is_an_other_tier_option_the_maintainer_by_default() -> None:
+    options = options_with_the_stewards(STEWARD_ROOT)
+    assert (options[PULL_REQUESTS_MERGED_BY].tier, options[PULL_REQUESTS_MERGED_BY].values) == ("other", ("maintainer", "steward"))
+    assert pull_requests_merged_by_in(configuration({})) == "maintainer"
+    files = {GROUP_CONFIGURATION_FILE: {"engines": {"steward": {"other": {"pull_requests_merged_by": "steward"}}}}}
+    assert pull_requests_merged_by_in(configuration(files)) == "steward"
+    with pytest.raises(MalformedRecord):
+        configuration({GROUP_CONFIGURATION_FILE: {"engines": {"steward": {"other": {"pull_requests_merged_by": "anyone"}}}}})
+
+
 def test_the_retired_restate_requests_key_is_refused() -> None:
     files = {GROUP_CONFIGURATION_FILE: {"engines": {"steward": {"set_at_initialization": {"restate_requests": False}}}}}
     with pytest.raises(MalformedRecord):
@@ -104,17 +116,22 @@ def test_a_value_outside_the_registry_is_refused() -> None:
 
 
 def test_from_the_steward_checkout_the_preferences_are_read_from_this_machines_group_workspace(tmp_path: Path) -> None:
-    steward = {"set_at_initialization": {"review_changes_and_assumptions": False, "share_restated_asks": True}}
+    steward = {
+        "set_at_initialization": {"review_changes_and_assumptions": False, "share_restated_asks": True},
+        "other": {"pull_requests_merged_by": "steward"},
+    }
     root = group_workspace_with(tmp_path, {"engines": {"steward": steward}})
     register_workspace(WORKSPACE, root)
     set_group_workspace(WORKSPACE)
     preferences = read_steward_preferences(STEWARD_ROOT)
     assert (preferences.review_changes_and_assumptions, preferences.share_restated_asks, preferences.unresolved) == (False, True, None)
+    assert preferences.pull_requests_merged_by == "steward"
 
 
 def test_a_machine_naming_no_group_workspace_gives_the_defaults_and_the_command_to_run() -> None:
     preferences = read_steward_preferences(STEWARD_ROOT)
     assert (preferences.review_changes_and_assumptions, preferences.share_restated_asks) == (True, False)
+    assert preferences.pull_requests_merged_by == "maintainer"
     assert preferences.unresolved is not None and "engine-config machine set-group-workspace" in preferences.unresolved
 
 

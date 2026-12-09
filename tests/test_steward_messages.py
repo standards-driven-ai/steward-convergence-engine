@@ -426,7 +426,7 @@ def catalog_with(log_root: Path, *slugs: str) -> Path:
 
 def run(log_root: Path, *argv: str) -> int:
     common = ["--request", REQUEST, "--session-uuid", sid("steward-session-a"), "--cache", str(catalog_with(log_root, ENGINE))]
-    return cli.main([*common, *argv], lambda: NOW, minter(), lambda: RequestLogCheckout(log_root, record_commit))
+    return cli.main([*common, *argv], lambda: NOW, minter(), lambda request: RequestLogCheckout(log_root, record_commit))
 
 
 def test_the_command_line_sends_only_to_a_catalogued_engine(log_root: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -451,7 +451,7 @@ def test_the_command_line_holds_as_this_machines_host_and_refuses_without_one(lo
 def test_the_command_line_refuses_a_session_without_its_uuid(log_root: Path, capsys: pytest.CaptureFixture[str]) -> None:
     mint_host_uuid()
     argv = ["--request", REQUEST, "--session-uuid", "steward-session-a", "hold"]
-    assert cli.main(argv, lambda: NOW, minter(), lambda: RequestLogCheckout(log_root, record_commit)) == cli.EXIT_REFUSED
+    assert cli.main(argv, lambda: NOW, minter(), lambda request: RequestLogCheckout(log_root, record_commit)) == cli.EXIT_REFUSED
     assert "--session-uuid" in capsys.readouterr().err
     assert COMMITS == []
 

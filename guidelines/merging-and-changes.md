@@ -10,7 +10,7 @@ related_records:
   - {record_kind: decision, record_uuid: 0860b154-2265-43ef-b890-03c2588c4218, record_title: "A member may sign each Change, and a group may opt out"}
   - {record_kind: decision, record_uuid: 0b7cd3a2-ca59-4b76-b690-07fcf7348991, record_title: "The steward commits its operational records directly"}
   - {record_kind: decision, record_uuid: e332d8df-68d5-4a3f-992a-71a946addf8d, record_title: "The maintainer merges for now; after open source each engine may merge its own pull requests"}
-  - {record_kind: decision, record_uuid: f8f77e32-0e6b-421a-b691-9f9e4dd0c02d, record_title: "The steward commits the request log on a side branch per host, merged into the group workspace's default branch by pull request"}
+  - {record_kind: decision, record_uuid: f8f77e32-0e6b-421a-b691-9f9e4dd0c02d, record_title: "The request log goes on a side branch per request, merged with the request's other pull requests"}
 ---
 
 # Merging and Changes
@@ -54,12 +54,12 @@ How a request's work becomes pull requests, how engines' branches are integrated
 
 ## What the Steward Commits Directly
 
-- The steward commits its operational records directly, with no person's review: the request log goes on its side branch and reaches the default branch by a pull request the steward merges (`guideline:reception-and-the-request-log` § The Request Log).
+- The steward commits its operational records directly, with no person's review: a request's log goes on its side branch, which is that request's pull request in the group workspace (`guideline:reception-and-the-request-log` § The Request Log).
 - Standards, settings and Decisions still go through pull requests, as in any engine.
 - The steward is an engine, and follows the kernel's rules for engines in everything else.
 
 ## Who Merges
 
-- **Until open source:** the maintainer merges every pull request except the request log's, which the steward merges (§ What the Steward Commits Directly).
+- **Until open source:** the maintainer merges every pull request, unless the group sets `other.pull_requests_merged_by` to `steward` (`registry:steward-configuration-options`); then the steward merges a request's pull requests, its request log's among them, when it organizes their merge.
 - **After open source:** whether agents merge a pull request once it is ready is configurable per engine.
 - **At general availability:** merging by hand is not the default.

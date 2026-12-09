@@ -105,7 +105,7 @@ def main(
     now: Callable[[], datetime.datetime] = lambda: datetime.datetime.now(datetime.UTC),
     mint: Callable[[], str] = mint_time_ordered_uuid,
     mint_session: Callable[[], str] = mint_standing_uuid,
-    open_log: Callable[[], RequestLogCheckout] = open_request_log,
+    open_log: Callable[[str], RequestLogCheckout] = open_request_log,
     run_command: RunCommand = run_in_session_host,
 ) -> int:
     arguments = _parser().parse_args(argv)
@@ -136,10 +136,11 @@ def main(
                     print(f"steward-route: give {flags} together", file=sys.stderr)
                     return EXIT_REFUSED
         session_uuid = arguments.session_uuid or (mint_session() if arguments.command == "open" else "")
-        request_log = open_log()
+        request = mint() if arguments.command == "open" else arguments.request
+        request_log = open_log(request)
         log = RoutingLog(request_log.log_root, session_uuid, host_uuid(), now, mint, request_log.commit)
         if arguments.command == "open":
-            request = open_request(log, arguments.summary, arguments.participant, arguments.conversation)
+            open_request(log, request, arguments.summary, arguments.participant, arguments.conversation)
             print(
                 f"opened request {request} in {log.log_root}\nsession {session_uuid}: pass --session-uuid {session_uuid} to later commands"
             )

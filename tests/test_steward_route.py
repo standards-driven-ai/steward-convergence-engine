@@ -234,23 +234,23 @@ def test_an_empty_cache_lists_nothing(tmp_path: Path) -> None:
 # The group workspace
 
 
-def test_the_request_log_is_in_the_stewards_worktree_of_the_group_workspace(group_workspace: Path) -> None:
+def test_a_requests_log_is_in_the_stewards_worktree_for_that_request(group_workspace: Path) -> None:
     set_group_workspace(WORKSPACE)
-    host = read_machine_settings().host_uuid
-    worktree = group_workspace.resolve() / ".claude" / "worktrees" / f"request-log-{host}"
-    assert open_request_log().log_root == worktree / REQUEST_LOG_DIRECTORY
-    assert git_output(worktree, "symbolic-ref", "--short", "HEAD").strip() == f"request-log/{host}"
+    for request in ("0190b8a0-0000-7000-9000-000000000001", "0190b8a0-0000-7000-9000-000000000002"):
+        worktree = group_workspace.resolve() / ".claude" / "worktrees" / f"request-log-{request}"
+        assert open_request_log(request).log_root == worktree / REQUEST_LOG_DIRECTORY
+        assert git_output(worktree, "symbolic-ref", "--short", "HEAD").strip() == f"request-log/{request}"
 
 
 def test_a_machine_naming_no_group_workspace_refuses_with_the_command_to_run(group_workspace: Path) -> None:
     with pytest.raises(MachineSettingMissing, match="engine-config machine set-group-workspace"):
-        open_request_log()
+        open_request_log("0190b8a0-0000-7000-9000-000000000001")
 
 
 def test_the_environment_names_no_group_workspace(group_workspace: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("STEWARD_GROUP_WORKSPACE_UUID", WORKSPACE)
     with pytest.raises(MachineSettingMissing):
-        open_request_log()
+        open_request_log("0190b8a0-0000-7000-9000-000000000001")
 
 
 @pytest.mark.parametrize("inside", [Path(), Path("request-log"), Path("..")])
@@ -273,7 +273,7 @@ def test_a_group_workspace_beside_the_steward_is_its_own(tmp_path: Path) -> None
 
 
 def test_opening_a_request_writes_its_first_event(log: RoutingLog) -> None:
-    request = open_request(log, "Online table booking", [MEMBER], "the harness session")
+    request = open_request(log, log.mint(), "Online table booking", [MEMBER], "the harness session")
     [event] = read_events(log.log_root, request)
     assert event.fields["intent_summary"] == "Online table booking"
     assert event.fields["participant_member_uuids"] == [MEMBER]
@@ -298,13 +298,13 @@ def test_opening_a_request_writes_its_first_event(log: RoutingLog) -> None:
 )
 def test_an_incomplete_request_is_refused(log: RoutingLog, summary: str, participants: list[str], conversation: str, message: str) -> None:
     with pytest.raises(InvalidArgument, match=message):
-        open_request(log, summary, participants, conversation)
+        open_request(log, log.mint(), summary, participants, conversation)
 
 
 def test_a_routing_decision_records_the_ask_a_given_confirmation_and_the_engines_producing_its_kind(
     log: RoutingLog, engines: list[RoutableEngine]
 ) -> None:
-    request = open_request(log, "Online table booking", [MEMBER], "here")
+    request = open_request(log, log.mint(), "Online table booking", [MEMBER], "here")
     second = SecondClassification("technical-design", "closed-question service")
     confirmed = Confirmation(MEMBER, "Yes, that's it")
     recorded = record_routing(log, engines, decision(request, second_classification=second, confirmation=confirmed))
@@ -320,7 +320,7 @@ def test_a_routing_decision_records_the_ask_a_given_confirmation_and_the_engines
 
 
 def test_routing_a_different_kind_records_a_different_engine(log: RoutingLog, engines: list[RoutableEngine]) -> None:
-    request = open_request(log, "Booking", [MEMBER], "here")
+    request = open_request(log, log.mint(), "Booking", [MEMBER], "here")
     record_routing(log, engines, decision(request, "technical-design", "software-design", ask="booking-design"))
     fields = read_events(log.log_root, request)[-1].fields
     assert (fields["ask"], fields["engine"], fields["engines_producing_kind"]) == ("booking-design", "software-design", ["software-design"])
@@ -332,7 +332,7 @@ def test_routing_a_different_kind_records_a_different_engine(log: RoutingLog, en
 def test_a_kind_no_engine_produces_is_recorded_as_unproduced_and_goes_to_the_member(
     log: RoutingLog, engines: list[RoutableEngine], engine: str | None
 ) -> None:
-    request = open_request(log, "Booking", [MEMBER], "here")
+    request = open_request(log, log.mint(), "Booking", [MEMBER], "here")
     second = SecondClassification("brochure", "closed-question service")
     with pytest.raises(NoEngineProducesKind, match=r"recorded as unproduced .*bring the ask to the member"):
         record_routing(log, engines, decision(request, "brochure", engine, ask="booking-brochure", second_classification=second))
@@ -347,21 +347,21 @@ def test_a_kind_no_engine_produces_is_recorded_as_unproduced_and_goes_to_the_mem
 
 
 def test_an_unproduced_ask_that_is_incomplete_is_refused_and_not_recorded(log: RoutingLog, engines: list[RoutableEngine]) -> None:
-    request = open_request(log, "Booking", [MEMBER], "here")
+    request = open_request(log, log.mint(), "Booking", [MEMBER], "here")
     with pytest.raises(InvalidArgument, match="--reason"):
         record_routing(log, engines, replace(decision(request, "brochure"), reason=" "))
     assert len(read_events(log.log_root, request)) == 1
 
 
 def test_a_produced_kind_needs_the_engine_chosen(log: RoutingLog, engines: list[RoutableEngine]) -> None:
-    request = open_request(log, "Booking", [MEMBER], "here")
+    request = open_request(log, log.mint(), "Booking", [MEMBER], "here")
     with pytest.raises(InvalidArgument, match="--engine names the engine"):
         record_routing(log, engines, decision(request, "use-case", None))
     assert len(read_events(log.log_root, request)) == 1
 
 
 def test_an_engine_that_does_not_produce_the_kind_is_refused(log: RoutingLog, engines: list[RoutableEngine]) -> None:
-    request = open_request(log, "Booking", [MEMBER], "here")
+    request = open_request(log, log.mint(), "Booking", [MEMBER], "here")
     with pytest.raises(InvalidArgument, match="does not produce `use-case`; the engines that do: software-product"):
         record_routing(log, engines, decision(request, "use-case", "software-design"))
 
@@ -381,7 +381,7 @@ def test_an_engine_that_does_not_produce_the_kind_is_refused(log: RoutingLog, en
 def test_an_incomplete_decision_is_refused(
     log: RoutingLog, engines: list[RoutableEngine], change: Callable[[RoutingDecision], RoutingDecision], message: str
 ) -> None:
-    request = open_request(log, "Booking", [MEMBER], "here")
+    request = open_request(log, log.mint(), "Booking", [MEMBER], "here")
     with pytest.raises(InvalidArgument, match=message):
         record_routing(log, engines, change(decision(request)))
     assert len(read_events(log.log_root, request)) == 1
@@ -393,7 +393,7 @@ def test_routing_needs_an_opened_request_and_a_session(log: RoutingLog, engines:
     for session_uuid in (" ", "harness-session-7f3a", "0190b8a0-0000-7000-9000-000000000001"):
         unminted = RoutingLog(log.log_root, session_uuid, HOST, log.now, log.mint, record_commit)
         with pytest.raises(InvalidArgument, match="--session-uuid"):
-            open_request(unminted, "Booking", [MEMBER], "here")
+            open_request(unminted, log.mint(), "Booking", [MEMBER], "here")
     assert COMMITS == []
 
 
@@ -401,7 +401,7 @@ def test_routing_needs_an_opened_request_and_a_session(log: RoutingLog, engines:
 
 
 def test_a_correction_records_the_misroute_against_the_decision(log: RoutingLog, engines: list[RoutableEngine]) -> None:
-    request = open_request(log, "Booking", [MEMBER], "here")
+    request = open_request(log, log.mint(), "Booking", [MEMBER], "here")
     recorded = record_routing(log, engines, decision(request))
     correction = RoutingCorrection(
         request, recorded.event_uuid, "technical-design", "software-design", "It is already specified", MEMBER, None
@@ -416,7 +416,7 @@ def test_a_correction_records_the_misroute_against_the_decision(log: RoutingLog,
 
 
 def test_a_correction_of_an_unknown_decision_or_to_the_same_route_is_refused(log: RoutingLog, engines: list[RoutableEngine]) -> None:
-    request = open_request(log, "Booking", [MEMBER], "here")
+    request = open_request(log, log.mint(), "Booking", [MEMBER], "here")
     recorded = record_routing(log, engines, decision(request))
     unknown = RoutingCorrection(request, "0190b8a0-0000-7000-9000-000000009999", "technical-design", "software-design", "why", MEMBER, None)
     with pytest.raises(InvalidArgument, match="no routing decision"):
@@ -432,7 +432,7 @@ def test_a_correction_of_an_unknown_decision_or_to_the_same_route_is_refused(log
 def test_a_correction_may_name_the_bound_of_the_engine_first_routed_to_that_the_route_crossed(
     log: RoutingLog, engines: list[RoutableEngine]
 ) -> None:
-    request = open_request(log, "Booking", [MEMBER], "here")
+    request = open_request(log, log.mint(), "Booking", [MEMBER], "here")
     recorded = record_routing(log, engines, decision(request))
     to_design = RoutingCorrection(request, recorded.event_uuid, "technical-design", "software-design", "A design ask", MEMBER, None)
     for bound, message in (("no-such-bound", "its bounds: no-system-design, no-code"), ("No Code", "states no bound")):
@@ -446,7 +446,7 @@ def test_a_correction_may_name_the_bound_of_the_engine_first_routed_to_that_the_
 
 
 def test_a_bound_is_named_only_for_an_engine_still_in_the_catalog(log: RoutingLog, engines: list[RoutableEngine]) -> None:
-    request = open_request(log, "Booking", [MEMBER], "here")
+    request = open_request(log, log.mint(), "Booking", [MEMBER], "here")
     recorded = record_routing(log, engines, decision(request))
     without_product = [engine for engine in engines if engine.engine_slug != "software-product"]
     correction = RoutingCorrection(request, recorded.event_uuid, "technical-design", "software-design", "why", MEMBER, "no-code")
@@ -496,7 +496,7 @@ def test_an_unreadable_event_is_refused_not_skipped(log: RoutingLog, text: str, 
 def test_the_command_line_refuses_a_malformed_event(catalog_cache: Path, group_workspace: Path, capsys: pytest.CaptureFixture[str]) -> None:
     set_group_workspace(WORKSPACE)
     request = "0190b8a0-0000-7000-9000-000000000001"
-    directory = open_request_log().log_root / "events" / request
+    directory = open_request_log(request).log_root / "events" / request
     directory.mkdir(parents=True)
     (directory / "0190b8a0-0000-7000-9000-000000000002.yaml").write_text("event_uuid: [unclosed\n", encoding="utf-8")
     record = ["--cache", str(catalog_cache), "--session-uuid", SESSION, "record", "--request", request, "--asked", "a", "--restated", "b"]
@@ -509,13 +509,13 @@ def test_the_command_line_refuses_a_malformed_event(catalog_cache: Path, group_w
 
 def held_request(log: RoutingLog) -> str:
     """A request opened and held by the log's session."""
-    request = open_request(log, "Booking", [MEMBER], "here")
+    request = open_request(log, log.mint(), "Booking", [MEMBER], "here")
     take_hold(log.log_root, request, log.session_uuid, HOST, log.now, log.mint, record_commit)
     return request
 
 
 def test_only_the_session_holding_the_request_starts_or_stops_its_engine_sessions(log: RoutingLog, engines: list[RoutableEngine]) -> None:
-    request = open_request(log, "Booking", [MEMBER], "here")
+    request = open_request(log, log.mint(), "Booking", [MEMBER], "here")
     host = SessionHost()
     with pytest.raises(NotTheHolder, match="take the hold"):
         start_engine_session(log, engines, request, "software-product", "claude-code", host)
@@ -684,7 +684,7 @@ def test_open_mints_the_session_uuid_and_later_commands_take_it(
     request, common = opened(catalog_cache, capsys)
     session_uuid = common[-1]
     assert uuid_version(session_uuid) == 4
-    [event] = read_events(open_request_log().log_root, request)
+    [event] = read_events(open_request_log(request).log_root, request)
     assert event.fields["session_uuid"] == session_uuid
     given = ["--cache", str(catalog_cache), "--session-uuid", SESSION, "open", "--summary", "B", "--participant", MEMBER]
     assert run([*given, "--conversation", "here"]) == 0
@@ -717,7 +717,7 @@ def test_the_command_line_opens_records_corrects_and_starts_committing_each_even
     assert run([*correct, "--bound-crossed", "no-system-design"]) == 0
     assert run([*common, "start", "--request", request, "--engine", "software-design"]) == cli.EXIT_REFUSED
     assert "take the hold" in capsys.readouterr().err
-    request_log = open_request_log()
+    request_log = open_request_log(request)
     host = read_machine_settings().host_uuid or ""
     take_hold(request_log.log_root, request, common[-1], host, lambda: NOW, SHARED_MINT, request_log.commit)
     events = read_events(request_log.log_root, request)
@@ -733,7 +733,7 @@ def test_the_command_line_opens_records_corrects_and_starts_committing_each_even
     assert run([*common, "stop", "--request", request, "--engine", "software-design", "--reason", "Done"]) == 0
     assert f"stopped software-design for request {request}" in capsys.readouterr().out
     assert len(list((request_log.log_root / "events" / request).iterdir())) == 5
-    side_branch = f"request-log/{read_machine_settings().host_uuid}"
+    side_branch = f"request-log/{request}"
     assert int(git_output(group_workspace, "rev-list", "--count", f"main..{side_branch}")) == 6  # five events and the hold
     assert git_output(group_workspace, "log", "-1", "--format=%s", side_branch).strip() == f"Request log: run-stopped for request {request}"
     assert git_output(group_workspace, "rev-parse", "main") == main_before
@@ -752,7 +752,7 @@ def test_the_command_line_exits_three_for_a_kind_no_engine_produces_and_two_when
     record = [*common, "record", "--request", request, "--asked", "a", "--restated", "b", "--reason", "r"]
     assert run([*record, "--result-kind", "brochure"]) == cli.EXIT_NO_ENGINE
     assert "no catalogued engine produces `brochure`: recorded as unproduced" in capsys.readouterr().err
-    assert read_events(open_request_log().log_root, request)[-1].fields["event_kind"] == UNPRODUCED_KIND
+    assert read_events(open_request_log(request).log_root, request)[-1].fields["event_kind"] == UNPRODUCED_KIND
     assert git_output(group_workspace, "status", "--porcelain") == ""
     record += ["--engine", "software-product"]
     assert run([*record, "--result-kind", "use-case", "--second-kind", "use-case"]) == cli.EXIT_REFUSED
@@ -769,7 +769,7 @@ def test_an_event_that_cannot_be_committed_is_refused_loudly_and_kept(
 ) -> None:
     set_group_workspace(WORKSPACE)
     request, common = opened(catalog_cache, capsys)
-    request_log = open_request_log()
+    request_log = open_request_log(request)
     worktree_git_directory = Path(git_output(request_log.log_root.parent, "rev-parse", "--absolute-git-dir").strip())
     (worktree_git_directory / "index.lock").write_text("", encoding="utf-8")
     record = [*common, "record", "--request", request, "--asked", "a", "--restated", "b", "--reason", "r"]

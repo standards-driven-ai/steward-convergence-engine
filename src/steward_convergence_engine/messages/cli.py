@@ -66,11 +66,11 @@ def main(
     argv: list[str] | None = None,
     now: Callable[[], datetime.datetime] = lambda: datetime.datetime.now(datetime.UTC),
     mint: Callable[[], str] = mint_time_ordered_uuid,
-    open_log: Callable[[], RequestLogCheckout] = open_request_log,
+    open_log: Callable[[str], RequestLogCheckout] = open_request_log,
 ) -> int:
     arguments = _parser().parse_args(argv)
     try:
-        request_log = open_log()
+        request_log = open_log(arguments.request)
         session = StewardSession(request_log.log_root, arguments.request, arguments.session_uuid, now, mint, request_log.commit)
         if arguments.command == "environment":
             for name, value in engine_session_environment(session).items():

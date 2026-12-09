@@ -46,4 +46,4 @@ This engine's Decisions: rulings on how its discipline is practised. What every 
 | `decision:2026-12-03-installing-engines-never-leaves-one-unusable` | Installing engines never leaves one unusable, and standards come as defaults or a guided selection |
 | `decision:2026-12-09-the-steward-routes-automatically-and-reports-each-route` | The steward routes automatically from the first and reports each route so it can be corrected |
 | `decision:2026-12-09-sharing-an-asks-restatement-is-an-option-that-never-holds-routing` | Sharing an ask's restatement with the member is an option, off by default, and never holds routing |
-| `decision:2026-12-09-request-log-commits-go-on-the-group-workspaces-default-branch` | The steward commits the request log on a side branch per host, merged into the group workspace's default branch by pull request |
+| `decision:2026-12-09-the-request-log-goes-on-a-side-branch-per-request` | The request log goes on a side branch per request, merged with the request's other pull requests |

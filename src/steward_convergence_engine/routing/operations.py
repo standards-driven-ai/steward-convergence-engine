@@ -89,12 +89,12 @@ def _chosen(producers: list[RoutableEngine], engine: str, result_kind: str) -> R
     return chosen
 
 
-def open_request(log: RoutingLog, intent_summary: str, participant_member_uuids: list[str], conversation: str) -> str:
-    """Open a request: its first event. Returns the request's identifier."""
+def open_request(log: RoutingLog, request: str, intent_summary: str, participant_member_uuids: list[str], conversation: str) -> str:
+    """Open a request, minted by the caller so its log can be opened first: its first event. Returns the request."""
     require_steward_session(log)
+    require_identifier("request", request)
     if not participant_member_uuids:
         raise InvalidArgument("a request has at least one participant (--participant member_uuid)")
-    request = log.mint()
     fields = {
         "event_kind": REQUEST_OPENED,
         "request": request,
