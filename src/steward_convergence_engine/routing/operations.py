@@ -12,9 +12,8 @@ from typing import Any
 
 from convergence_engine_kernel.discovery.sources import is_remote
 from convergence_engine_kernel.errors import InvalidArgument
-from convergence_engine_kernel.identity import uuid_version
 
-from steward_convergence_engine.messages.holders import require_identifier
+from steward_convergence_engine.identifiers import require_identifier, require_member_uuid
 from steward_convergence_engine.messages.steward_mail import StewardSession, engine_session_environment
 from steward_convergence_engine.routing.catalog import RoutableEngine, engines_producing
 from steward_convergence_engine.routing.request_log import (
@@ -55,12 +54,6 @@ def _text(name: str, value: str) -> str:
     if not value.strip():
         raise InvalidArgument(f"{name} is empty")
     return value.strip()
-
-
-def _member(name: str, value: str) -> str:
-    if uuid_version(value) is None:
-        raise InvalidArgument(f"{name} `{value}` is not a member_uuid")
-    return value
 
 
 def _require_session(log: RoutingLog) -> None:
@@ -107,7 +100,7 @@ def open_request(log: RoutingLog, intent_summary: str, participant_member_uuids:
             "event_kind": REQUEST_OPENED,
             "request": request,
             "intent_summary": _text("--summary", intent_summary),
-            "participant_member_uuids": [_member("--participant", member) for member in participant_member_uuids],
+            "participant_member_uuids": [require_member_uuid("--participant", member) for member in participant_member_uuids],
             "conversation": _text("--conversation", conversation),
             "session_id": log.session_id,
             "occurred_at": _utc(log.now()),
@@ -168,7 +161,7 @@ def record_routing(log: RoutingLog, engines: list[RoutableEngine], decision: Rou
     }
     if decision.confirmation is not None:
         fields["confirmation"] = {
-            "confirmed_by_member_uuid": _member("--confirmed-by", decision.confirmation.confirmed_by_member_uuid),
+            "confirmed_by_member_uuid": require_member_uuid("--confirmed-by", decision.confirmation.confirmed_by_member_uuid),
             "in_members_words": _text("--confirmation", decision.confirmation.in_members_words),
         }
     if decision.second_classification is not None:
@@ -222,7 +215,7 @@ def correct_routing(log: RoutingLog, engines: list[RoutableEngine], correction: 
             "was": {"result_kind": corrected["classified_result_kind"], "engine": corrected["engine"]},
             "corrected_to": {"result_kind": correction.result_kind, "engine": correction.engine},
             "reason": _text("--reason", correction.reason),
-            "corrected_by_member_uuid": _member("--corrected-by", correction.corrected_by_member_uuid),
+            "corrected_by_member_uuid": require_member_uuid("--corrected-by", correction.corrected_by_member_uuid),
             "session_id": log.session_id,
             "occurred_at": _utc(log.now()),
         },

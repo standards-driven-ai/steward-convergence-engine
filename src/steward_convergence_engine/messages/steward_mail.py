@@ -22,7 +22,8 @@ from convergence_engine_kernel.messages.kinds import ENGINE, STEWARD, message_ki
 from convergence_engine_kernel.messages.operations import ACTED_ON, QUEUE_VARIABLE, REJECTED, REQUEST_VARIABLE
 from convergence_engine_kernel.messages.transport import DirectoryQueue, StoredMessage, StreamAddress
 
-from steward_convergence_engine.messages.holders import require_holder, require_identifier
+from steward_convergence_engine.identifiers import require_identifier
+from steward_convergence_engine.messages.holders import require_holder
 
 QUEUE = "message-queue"
 

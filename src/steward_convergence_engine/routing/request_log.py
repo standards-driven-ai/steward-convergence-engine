@@ -11,10 +11,11 @@ from typing import Any
 
 import yaml
 from convergence_engine_kernel.atomic_files import create_atomically
-from convergence_engine_kernel.errors import InvalidArgument
+from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.identity import uuid_version
+from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
-from steward_convergence_engine.messages.holders import require_identifier
+from steward_convergence_engine.identifiers import require_identifier
 
 EVENTS = "events"
 REQUEST_OPENED = "request-opened"
@@ -51,8 +52,11 @@ def read_events(log_root: Path, request: str) -> list[LoggedEvent]:
         return []
     events = []
     for path in sorted(directory.glob("*.yaml")):
-        fields = yaml.safe_load(path.read_text(encoding="utf-8"))
+        try:
+            fields = load_yaml(path.read_text(encoding="utf-8"))
+        except YAMLError as error:
+            raise MalformedRecord(f"the event {path.name} of request {request} does not parse: {str(error).splitlines()[0]}") from error
         if not isinstance(fields, dict) or fields.get("event_uuid") != path.stem or not isinstance(fields.get("event_kind"), str):
-            raise InvalidArgument(f"the event {path.name} of request {request} cannot be read")
+            raise MalformedRecord(f"the event {path.name} of request {request} is not an event: it lacks its event_uuid or event_kind")
         events.append(LoggedEvent(fields["event_uuid"], fields["event_kind"], fields))
     return events

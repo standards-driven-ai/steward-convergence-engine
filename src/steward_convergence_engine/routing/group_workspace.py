@@ -2,12 +2,11 @@
 
 The group workspace is named by its UUID, never by a path, in the steward's machine setting: `steward.yaml` beside this
 machine's workspace directory, wherever the kernel places that directory (`ENGINE_WORKSPACE_DIRECTORY`, else its
-default). `STEWARD_GROUP_WORKSPACE_UUID` overrides it for one session; with neither, `members_and_grants_workspace_uuid`
-in the steward checkout's `.engine-lint.yaml` names it. The path always comes from the kernel's machine workspace
-directory (`guideline:routing` § The Routing Tool). A workspace that cannot be found is refused, never guessed at.
+default). `STEWARD_GROUP_WORKSPACE_UUID` overrides it for one session. The path always comes from the kernel's machine
+workspace directory (`guideline:routing` § The Routing Tool). A workspace that cannot be found is refused, never guessed at.
 
-Effects: reads and writes the steward's machine setting and the machine workspace directory, reads the steward
-checkout's lint configuration and the environment, and reads the named workspace through git.
+Effects: reads and writes the steward's machine setting and the machine workspace directory, reads the environment, and
+reads the named workspace through git.
 """
 
 from collections.abc import Mapping
@@ -26,12 +25,10 @@ from convergence_engine_kernel.grants.workspaces import (
     workspace_identity_problems,
 )
 from convergence_engine_kernel.identity import uuid_version
-from convergence_engine_kernel.lint.config import CONFIG_FILE
 from convergence_engine_kernel.review.git import default_branch, file_at
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 GROUP_WORKSPACE_VARIABLE = "STEWARD_GROUP_WORKSPACE_UUID"
-LINT_WORKSPACE_KEY = "members_and_grants_workspace_uuid"
 MACHINE_SETTINGS_FILE = "steward.yaml"
 MACHINE_GROUP_WORKSPACE_KEY = "group_workspace_uuid"
 REQUEST_LOG_DIRECTORY = "request-log"
@@ -41,7 +38,7 @@ _MACHINE_SETTINGS_HEADER = (
 )
 
 
-class GroupWorkspaceUnnamed(InvalidArgument):
+class GroupWorkspaceUnresolved(InvalidArgument):
     """No group workspace is named, or the one named cannot be found on this machine: the steward does not route."""
 
 
@@ -63,26 +60,28 @@ def _yaml_mapping(path: Path) -> Mapping[str, object]:
         loaded = load_yaml(path.read_text(encoding="utf-8"))
     except YAMLError as error:
         raise MalformedRecord(f"{path} does not parse: {str(error).splitlines()[0]}") from error
-    return loaded if isinstance(loaded, dict) else {}
+    if loaded is None:
+        return {}
+    if not isinstance(loaded, dict):
+        raise MalformedRecord(f"{path} holds a mapping of settings")
+    return loaded
 
 
-def named_group_workspace(steward_root: Path, environment: Mapping[str, str]) -> NamedGroupWorkspace:
-    """The group workspace's UUID and where it was named: the environment's override, the machine setting, then the
-    steward checkout's lint configuration."""
+def named_group_workspace(environment: Mapping[str, str]) -> NamedGroupWorkspace:
+    """The group workspace's UUID and where it was named: the environment's override, else the machine setting."""
     settings_file = steward_settings_file()
     candidates = (
         (environment.get(GROUP_WORKSPACE_VARIABLE), GROUP_WORKSPACE_VARIABLE),
         (_yaml_mapping(settings_file).get(MACHINE_GROUP_WORKSPACE_KEY), str(settings_file)),
-        (_yaml_mapping(steward_root / CONFIG_FILE).get(LINT_WORKSPACE_KEY), CONFIG_FILE),
     )
     named, named_by = next(((value, source) for value, source in candidates if value), (None, ""))
     if not named:
-        raise GroupWorkspaceUnnamed(
+        raise GroupWorkspaceUnresolved(
             "no group workspace is named, so the steward does not route: name it with `steward-route workspace set-group "
             "<its checkout or workspace_uuid>`"
         )
     if uuid_version(named) != 4:
-        raise GroupWorkspaceUnnamed(f"the group workspace `{named}` named in {named_by} is not a workspace_uuid (a version 4 UUID)")
+        raise GroupWorkspaceUnresolved(f"the group workspace `{named}` named in {named_by} is not a workspace_uuid (a version 4 UUID)")
     return NamedGroupWorkspace(str(named), named_by)
 
 
@@ -90,13 +89,13 @@ def group_workspace_root(workspace_uuid: str) -> Path:
     """The named workspace's checkout on this machine, through the kernel's machine workspace directory."""
     located = locate_workspace(workspace_uuid, read_workspace_directory(workspace_directory_file()))
     if located.root is None:
-        raise GroupWorkspaceUnnamed(f"the group workspace cannot be found: {located.unresolved}")
+        raise GroupWorkspaceUnresolved(f"the group workspace cannot be found: {located.unresolved}")
     return located.root
 
 
-def request_log_root(steward_root: Path, environment: Mapping[str, str]) -> Path:
+def request_log_root(environment: Mapping[str, str]) -> Path:
     """The request log's directory in the named group workspace's checkout on this machine."""
-    return group_workspace_root(named_group_workspace(steward_root, environment).workspace_uuid) / REQUEST_LOG_DIRECTORY
+    return group_workspace_root(named_group_workspace(environment).workspace_uuid) / REQUEST_LOG_DIRECTORY
 
 
 def workspace_uuid_at(checkout: Path) -> str:
@@ -144,7 +143,7 @@ def set_group_workspace(workspace_uuid: str) -> Path:
         raise InvalidArgument(f"`{workspace_uuid}` is not a workspace_uuid (a version 4 UUID)")
     directory_file = workspace_directory_file()
     if workspace_uuid not in read_workspace_directory(directory_file):
-        raise GroupWorkspaceUnnamed(
+        raise GroupWorkspaceUnresolved(
             f"workspace {workspace_uuid} is not in this machine's workspace directory ({directory_file}): name it by its checkout"
         )
     settings_file = steward_settings_file()

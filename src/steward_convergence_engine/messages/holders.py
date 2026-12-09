@@ -14,15 +14,11 @@ from pathlib import Path
 import yaml
 from convergence_engine_kernel.atomic_files import create_atomically
 from convergence_engine_kernel.errors import InvalidArgument, KernelError
-from convergence_engine_kernel.messages.compose import IDENTIFIER
+
+from steward_convergence_engine.identifiers import require_identifier
 
 HOLDERS = "holders"
 _EPOCH_NAME = re.compile(r"^(\d{6})\.yaml$")
-
-
-def require_identifier(name: str, value: str) -> None:
-    if not IDENTIFIER.match(value):
-        raise InvalidArgument(f"the {name} `{value}` is not an identifier (a UUID or a slug)")
 
 
 class NotTheHolder(KernelError):

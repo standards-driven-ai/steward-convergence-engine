@@ -11,7 +11,7 @@ import pytest
 import yaml
 from convergence_engine_kernel.discovery import cache
 from convergence_engine_kernel.discovery.manifest import EngineManifest
-from convergence_engine_kernel.errors import InvalidArgument
+from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.grants.workspaces import WORKSPACE_DIRECTORY_VARIABLE, read_workspace_directory
 from convergence_engine_kernel.messages.operations import QUEUE_VARIABLE, REQUEST_VARIABLE
 
@@ -20,7 +20,7 @@ from steward_convergence_engine.routing.catalog import RoutableEngine, engines_p
 from steward_convergence_engine.routing.group_workspace import (
     GROUP_WORKSPACE_VARIABLE,
     REQUEST_LOG_DIRECTORY,
-    GroupWorkspaceUnnamed,
+    GroupWorkspaceUnresolved,
     NamedGroupWorkspace,
     named_group_workspace,
     register_workspace,
@@ -121,13 +121,6 @@ def group_workspace(tmp_path: Path, machine_directory: Path) -> Path:
 
 
 @pytest.fixture
-def steward_root(tmp_path: Path) -> Path:
-    root = tmp_path / "steward"
-    root.mkdir()
-    return root
-
-
-@pytest.fixture
 def log(tmp_path: Path) -> RoutingLog:
     return RoutingLog(tmp_path / "request-log", "steward-session-1", lambda: NOW, minter())
 
@@ -183,55 +176,51 @@ def test_an_empty_cache_lists_nothing(tmp_path: Path) -> None:
 # The group workspace
 
 
-def test_the_machine_setting_names_the_group_workspace_without_any_environment(steward_root: Path, group_workspace: Path) -> None:
+def test_the_machine_setting_names_the_group_workspace_without_any_environment(group_workspace: Path) -> None:
     settings_file = set_group_workspace(WORKSPACE)
     assert settings_file == steward_settings_file()
-    assert named_group_workspace(steward_root, {}) == NamedGroupWorkspace(WORKSPACE, str(settings_file))
-    assert request_log_root(steward_root, {}) == group_workspace / REQUEST_LOG_DIRECTORY
+    assert named_group_workspace({}) == NamedGroupWorkspace(WORKSPACE, str(settings_file))
+    assert request_log_root({}) == group_workspace / REQUEST_LOG_DIRECTORY
 
 
-def test_the_environment_overrides_the_machine_setting_and_the_lint_configuration_comes_last(
-    steward_root: Path, group_workspace: Path
-) -> None:
-    (steward_root / ".engine-lint.yaml").write_text(f"members_and_grants_workspace_uuid: {OTHER_WORKSPACE}\n", encoding="utf-8")
-    assert named_group_workspace(steward_root, {}).workspace_uuid == OTHER_WORKSPACE
+def test_the_environment_overrides_the_machine_setting(group_workspace: Path) -> None:
     set_group_workspace(WORKSPACE)
-    assert named_group_workspace(steward_root, {}).workspace_uuid == WORKSPACE
-    overridden = named_group_workspace(steward_root, {GROUP_WORKSPACE_VARIABLE: OTHER_WORKSPACE})
+    assert named_group_workspace({}).workspace_uuid == WORKSPACE
+    overridden = named_group_workspace({GROUP_WORKSPACE_VARIABLE: OTHER_WORKSPACE})
     assert overridden == NamedGroupWorkspace(OTHER_WORKSPACE, GROUP_WORKSPACE_VARIABLE)
 
 
-def test_no_named_group_workspace_refuses_to_route(steward_root: Path) -> None:
-    with pytest.raises(GroupWorkspaceUnnamed, match="does not route"):
-        named_group_workspace(steward_root, {})
+def test_no_named_group_workspace_refuses_to_route() -> None:
+    with pytest.raises(GroupWorkspaceUnresolved, match="does not route"):
+        named_group_workspace({})
 
 
-def test_a_name_that_is_not_a_workspace_uuid_is_refused(steward_root: Path) -> None:
-    with pytest.raises(GroupWorkspaceUnnamed, match="not a workspace_uuid"):
-        named_group_workspace(steward_root, {GROUP_WORKSPACE_VARIABLE: "/some/path"})
+def test_a_name_that_is_not_a_workspace_uuid_is_refused() -> None:
+    with pytest.raises(GroupWorkspaceUnresolved, match="not a workspace_uuid"):
+        named_group_workspace({GROUP_WORKSPACE_VARIABLE: "/some/path"})
     with pytest.raises(InvalidArgument, match="not a workspace_uuid"):
         set_group_workspace("/some/path")
 
 
-def test_a_workspace_missing_from_the_machines_directory_is_refused(steward_root: Path, group_workspace: Path) -> None:
-    with pytest.raises(GroupWorkspaceUnnamed, match="cannot be found"):
-        request_log_root(steward_root, {GROUP_WORKSPACE_VARIABLE: OTHER_WORKSPACE})
-    with pytest.raises(GroupWorkspaceUnnamed, match="not in this machine's workspace directory"):
+def test_a_workspace_missing_from_the_machines_directory_is_refused(group_workspace: Path) -> None:
+    with pytest.raises(GroupWorkspaceUnresolved, match="cannot be found"):
+        request_log_root({GROUP_WORKSPACE_VARIABLE: OTHER_WORKSPACE})
+    with pytest.raises(GroupWorkspaceUnresolved, match="not in this machine's workspace directory"):
         set_group_workspace(OTHER_WORKSPACE)
     assert not steward_settings_file().exists()
 
 
 def test_a_listed_workspace_whose_identity_is_not_on_its_default_branch_is_named_but_does_not_resolve(
-    tmp_path: Path, steward_root: Path, group_workspace: Path, machine_directory: Path
+    tmp_path: Path, group_workspace: Path, machine_directory: Path
 ) -> None:
     unmerged = tmp_path / "unmerged"
     unmerged.mkdir()
     git(unmerged, "init", "-q", "-b", "main")
     register_workspace(OTHER_WORKSPACE, unmerged)
     set_group_workspace(OTHER_WORKSPACE)
-    assert named_group_workspace(steward_root, {}).workspace_uuid == OTHER_WORKSPACE
-    with pytest.raises(GroupWorkspaceUnnamed, match="cannot be found"):
-        request_log_root(steward_root, {})
+    assert named_group_workspace({}).workspace_uuid == OTHER_WORKSPACE
+    with pytest.raises(GroupWorkspaceUnresolved, match="cannot be found"):
+        request_log_root({})
 
 
 def test_registering_a_checkout_appends_it_and_keeps_the_directorys_comments(
@@ -285,6 +274,7 @@ def test_opening_a_request_writes_its_first_event(log: RoutingLog) -> None:
         (" ", [MEMBER], "here", "--summary"),
         ("Booking", [], "here", "participant"),
         ("Booking", ["someone"], "here", "member_uuid"),
+        ("Booking", ["0190b8a0-0000-7000-9000-000000000001"], "here", "version 4"),
         ("Booking", [MEMBER], "", "--conversation"),
     ],
 )
@@ -338,6 +328,7 @@ def test_an_engine_that_does_not_produce_the_kind_is_refused(log: RoutingLog, en
     [
         (lambda routed: replace(routed, confirmation=Confirmation(MEMBER, "  ")), "--confirmation"),
         (lambda routed: replace(routed, confirmation=Confirmation("the member", "Yes")), "--confirmed-by"),
+        (lambda routed: replace(routed, confirmation=Confirmation("0190b8a0-0000-7000-9000-000000000001", "Yes")), "version 4"),
         (lambda routed: replace(routed, restated_intent=""), "--restated"),
         (lambda routed: replace(routed, asked_in_members_words=""), "--asked"),
         (lambda routed: replace(routed, reason=""), "--reason"),
@@ -403,13 +394,50 @@ def test_an_event_is_written_once_and_needs_a_time_ordered_identifier(log: Routi
         add_event(log.log_root, request, {"event_uuid": MEMBER, "event_kind": "request-opened"})
 
 
-def test_an_unreadable_event_is_refused_not_skipped(log: RoutingLog) -> None:
+@pytest.mark.parametrize(("text", "message"), [("- a list\n", "is not an event"), ("event_uuid: [unclosed\n", "does not parse")])
+def test_an_unreadable_event_is_refused_not_skipped(log: RoutingLog, text: str, message: str) -> None:
     request = "0190b8a0-0000-7000-9000-000000000001"
     directory = log.log_root / "events" / request
     directory.mkdir(parents=True)
-    (directory / "0190b8a0-0000-7000-9000-000000000002.yaml").write_text("- a list\n", encoding="utf-8")
-    with pytest.raises(InvalidArgument, match="cannot be read"):
+    (directory / "0190b8a0-0000-7000-9000-000000000002.yaml").write_text(text, encoding="utf-8")
+    with pytest.raises(MalformedRecord, match=message):
         read_events(log.log_root, request)
+
+
+def test_the_command_line_refuses_a_malformed_event(catalog_cache: Path, group_workspace: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    set_group_workspace(WORKSPACE)
+    request = "0190b8a0-0000-7000-9000-000000000001"
+    directory = group_workspace / REQUEST_LOG_DIRECTORY / "events" / request
+    directory.mkdir(parents=True)
+    (directory / "0190b8a0-0000-7000-9000-000000000002.yaml").write_text("event_uuid: [unclosed\n", encoding="utf-8")
+    record = ["--cache", str(catalog_cache), "--session-id", "s1", "record", "--request", request, "--asked", "a", "--restated", "b"]
+    assert run([*record, "--result-kind", "use-case", "--engine", "software-product", "--reason", "r"], {}) == cli.EXIT_REFUSED
+    assert "does not parse" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(("text", "message"), [("- a list\n", "holds a mapping"), ("group_workspace_uuid: [unclosed\n", "does not parse")])
+def test_a_malformed_steward_machine_setting_is_refused(
+    group_workspace: Path, text: str, message: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    steward_settings_file().write_text(text, encoding="utf-8")
+    with pytest.raises(MalformedRecord, match=message):
+        named_group_workspace({})
+    assert run(["workspace", "show"], {}) == cli.EXIT_REFUSED
+    assert message in capsys.readouterr().err
+
+
+def test_a_malformed_workspace_identity_is_refused(tmp_path: Path, machine_directory: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    checkout = tmp_path / "broken"
+    checkout.mkdir()
+    git(checkout, "init", "-q", "-b", "main")
+    (checkout / "workspace.yaml").write_text("workspace_uuid: [unclosed\n", encoding="utf-8")
+    git(checkout, "add", "workspace.yaml")
+    git(checkout, "-c", "user.name=test", "-c", "user.email=test@example.org", "commit", "-q", "-m", "broken")
+    with pytest.raises(MalformedRecord, match="does not parse"):
+        workspace_uuid_at(checkout)
+    assert run(["workspace", "set-group", str(checkout)], {}) == cli.EXIT_REFUSED
+    assert "does not parse" in capsys.readouterr().err
+    assert not machine_directory.exists()
 
 
 # Starting the engine's session
@@ -447,9 +475,9 @@ def run(argv: list[str], environment: dict[str, str]) -> int:
 
 
 def test_the_command_line_opens_records_corrects_and_hints(
-    catalog_cache: Path, steward_root: Path, group_workspace: Path, capsys: pytest.CaptureFixture[str]
+    catalog_cache: Path, group_workspace: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    common = ["--steward-root", str(steward_root), "--cache", str(catalog_cache), "--session-id", "s1"]
+    common = ["--cache", str(catalog_cache), "--session-id", "s1"]
     environment = {GROUP_WORKSPACE_VARIABLE: WORKSPACE}
     assert run([*common, "catalog"], environment) == 0
     assert "software-product: use-case" in capsys.readouterr().out
@@ -469,9 +497,9 @@ def test_the_command_line_opens_records_corrects_and_hints(
 
 
 def test_the_command_line_exits_three_for_a_kind_no_engine_produces_and_two_when_refused(
-    catalog_cache: Path, steward_root: Path, group_workspace: Path, capsys: pytest.CaptureFixture[str]
+    catalog_cache: Path, group_workspace: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    common = ["--steward-root", str(steward_root), "--cache", str(catalog_cache), "--session-id", "s1"]
+    common = ["--cache", str(catalog_cache), "--session-id", "s1"]
     environment = {GROUP_WORKSPACE_VARIABLE: WORKSPACE}
     run([*common, "open", "--summary", "Booking", "--participant", MEMBER, "--conversation", "here"], environment)
     request = capsys.readouterr().out.split()[2]
@@ -488,17 +516,17 @@ def test_the_command_line_exits_three_for_a_kind_no_engine_produces_and_two_when
 
 
 def test_the_command_line_sets_and_shows_the_group_workspace_from_a_checkout(
-    tmp_path: Path, steward_root: Path, machine_directory: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, machine_directory: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     checkout = workspace_checkout(tmp_path / "group-workspace", WORKSPACE)
-    assert run(["--steward-root", str(steward_root), "workspace", "set-group", str(checkout)], {}) == 0
+    assert run(["workspace", "set-group", str(checkout)], {}) == 0
     shown = capsys.readouterr().out
     assert f"listed workspace {WORKSPACE}" in shown and f"request log: {checkout / REQUEST_LOG_DIRECTORY}" in shown
-    assert run(["--steward-root", str(steward_root), "workspace", "set-group", WORKSPACE], {}) == 0
+    assert run(["workspace", "set-group", WORKSPACE], {}) == 0
     assert "listed workspace" not in capsys.readouterr().out
-    assert run(["--steward-root", str(steward_root), "workspace", "show"], {}) == 0
+    assert run(["workspace", "show"], {}) == 0
     assert f"named in {steward_settings_file()}" in capsys.readouterr().out
-    assert run(["--steward-root", str(steward_root), "workspace", "set-group", OTHER_WORKSPACE], {}) == cli.EXIT_REFUSED
+    assert run(["workspace", "set-group", OTHER_WORKSPACE], {}) == cli.EXIT_REFUSED
 
 
 def test_the_catalog_says_so_when_nothing_is_catalogued(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

@@ -48,7 +48,6 @@ EXIT_NO_ENGINE = 3
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="steward-route", description=__doc__.split("\n\n")[0])
-    parser.add_argument("--steward-root", type=Path, default=Path("."), help="the steward's checkout (default: here)")
     parser.add_argument("--cache", type=Path, default=None, help=f"the engine catalog cache (default: {cache.default_cache_path()})")
     parser.add_argument("--session-id", default="", help="the steward session writing (open, record, correct)")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -72,7 +71,7 @@ def _parser() -> argparse.ArgumentParser:
     record.add_argument("--request", required=True)
     record.add_argument("--ask", default=None, help="the ask's identifier when it was routed before (default: a new ask)")
     record.add_argument("--asked", required=True, help="the ask in the member's own words")
-    record.add_argument("--restated", required=True, help="the ask restated as intent, as stated back to the member")
+    record.add_argument("--restated", required=True, help="the ask restated as intent")
     record.add_argument("--confirmed-by", default=None, help="when the member confirmed the restatement: their member_uuid")
     record.add_argument("--confirmation", default=None, help="when the member confirmed the restatement: their words")
     record.add_argument("--result-kind", required=True, help="the result kind the ask was classified to")
@@ -96,8 +95,8 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _show_group_workspace(steward_root: Path, environment: Mapping[str, str]) -> None:
-    named = named_group_workspace(steward_root, environment)
+def _show_group_workspace(environment: Mapping[str, str]) -> None:
+    named = named_group_workspace(environment)
     print(f"group workspace {named.workspace_uuid} (named in {named.named_by})")
     root = group_workspace_root(named.workspace_uuid)
     print(f"  checkout: {root}")
@@ -115,7 +114,7 @@ def _workspace(arguments: argparse.Namespace, environment: Mapping[str, str]) ->
         else:
             workspace_uuid = arguments.workspace
         print(f"named the group workspace in {set_group_workspace(workspace_uuid)}")
-    _show_group_workspace(arguments.steward_root.resolve(), environment)
+    _show_group_workspace(environment)
     return 0
 
 
@@ -144,7 +143,7 @@ def main(
                     flags = " and ".join(f"--{name.replace('_', '-')}" for name in paired)
                     print(f"steward-route: give {flags} together", file=sys.stderr)
                     return EXIT_REFUSED
-        log = RoutingLog(request_log_root(arguments.steward_root.resolve(), environment), arguments.session_id, now, mint)
+        log = RoutingLog(request_log_root(environment), arguments.session_id, now, mint)
         if arguments.command == "open":
             request = open_request(log, arguments.summary, arguments.participant, arguments.conversation)
             print(f"opened request {request} in {log.log_root}")
