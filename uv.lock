@@ -85,7 +85,7 @@ wheels = [
 [[package]]
 name = "convergence-engine-kernel"
 version = "0.1.0"
-source = { git = "https://github.com/standards-driven-ai/convergence-engine-kernel.git?rev=9ee3324761b3ba2c1aac9cb47848f4238f87ff20#9ee3324761b3ba2c1aac9cb47848f4238f87ff20" }
+source = { git = "https://github.com/standards-driven-ai/convergence-engine-kernel.git?rev=f7da9c836889c1ef3aed1e5a6fc6c29a73c87d3e#f7da9c836889c1ef3aed1e5a6fc6c29a73c87d3e" }
 dependencies = [
     { name = "pyyaml" },
 ]
@@ -341,7 +341,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "convergence-engine-kernel", git = "https://github.com/standards-driven-ai/convergence-engine-kernel.git?rev=9ee3324761b3ba2c1aac9cb47848f4238f87ff20" }]
+requires-dist = [{ name = "convergence-engine-kernel", git = "https://github.com/standards-driven-ai/convergence-engine-kernel.git?rev=f7da9c836889c1ef3aed1e5a6fc6c29a73c87d3e" }]
 
 [package.metadata.requires-dev]
 dev = [

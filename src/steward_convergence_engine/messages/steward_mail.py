@@ -22,7 +22,9 @@ from convergence_engine_kernel.messages.kinds import ENGINE, STEWARD, message_ki
 from convergence_engine_kernel.messages.operations import ACTED_ON, QUEUE_VARIABLE, REJECTED, REQUEST_VARIABLE
 from convergence_engine_kernel.messages.transport import DirectoryQueue, StoredMessage, StreamAddress
 
-from steward_convergence_engine.messages.holders import require_holder, require_identifier
+from steward_convergence_engine.identifiers import require_ask_identifier, require_request_uuid
+from steward_convergence_engine.messages.holders import require_holder
+from steward_convergence_engine.record_commits import CommitRecords
 
 QUEUE = "message-queue"
 
@@ -36,7 +38,7 @@ def kinds_sent_by(sender: str) -> frozenset[str]:
 def engines_with_streams(queue: DirectoryQueue, request: str) -> list[str]:
     """The engines with a stream for the request. The kernel's transport has no listing of engines, so this reads its
     layout's first two levels, `{queue}/{request}/{engine}/`, and nothing below them."""
-    require_identifier("request", request)
+    require_request_uuid(request)
     directory = queue.root / request
     if not directory.is_dir():
         return []
@@ -47,13 +49,24 @@ def engines_with_streams(queue: DirectoryQueue, request: str) -> list[str]:
 class StewardSession:
     log_root: Path  # the request log in the group workspace
     request: str
-    session_id: str
+    session_uuid: str
     now: Callable[[], datetime.datetime]
     mint: Callable[[], str]  # a time-ordered UUID
+    commit: CommitRecords  # commits what the session writes to the request log
 
     @property
     def queue(self) -> DirectoryQueue:
         return DirectoryQueue(self.log_root / QUEUE)
+
+    def commit_written(self, paths: list[Path], what: str) -> None:
+        """Commit only the messages and acknowledgements the steward wrote, never an engine's own messages."""
+        self.commit(paths, f"Request log: {what} for request {self.request}")
+
+    def acknowledge_message(self, stream: StreamAddress, message_uuid: str, outcome: str, note: str) -> Path:
+        """Put the steward's acknowledgement of one message in the stream; returns the path the queue wrote."""
+        acknowledgement_uuid = self.mint()
+        text = _acknowledgement(self, acknowledgement_uuid, message_uuid, outcome, note)
+        return self.queue.add_acknowledgement(stream, message_uuid, acknowledgement_uuid, text)
 
 
 @dataclass(frozen=True)
@@ -73,12 +86,11 @@ class EngineMail:
     routable: list[EngineMessage]  # passed the framing check: routed as framed
     ask_back: list[EngineMessage]  # framing_check: failed: asked back, never routed
     rejected: list[tuple[str, str, str]]  # (engine, message_uuid, why), each now acknowledged as rejected
-    gaps: dict[str, int]  # engine -> its first missing sequence; later mail waits
 
 
 def engine_session_environment(session: StewardSession) -> dict[str, str]:
     """What the steward sets for an engine session it starts, so `engine-signal` finds this request's queue."""
-    require_identifier("request", session.request)
+    require_request_uuid(session.request)
     return {QUEUE_VARIABLE: session.queue.root.resolve().as_uri(), REQUEST_VARIABLE: session.request}
 
 
@@ -103,7 +115,6 @@ def _read(stored: StoredMessage, session: StewardSession, engine: str) -> tuple[
         "request": session.request,
         "engine": engine,
         "direction": TO_STEWARD,
-        "sequence": stored.sequence,
     }
     wrong = [name for name, value in expected.items() if header.get(name) != value]
     if wrong:
@@ -117,42 +128,39 @@ def _read(stored: StoredMessage, session: StewardSession, engine: str) -> tuple[
     return header, body
 
 
-def _acknowledgement(session: StewardSession, message_uuid: str, outcome: str, note: str) -> str:
+def _acknowledgement(session: StewardSession, acknowledgement_uuid: str, message_uuid: str, outcome: str, note: str) -> str:
     fields = {
-        "acknowledgement_uuid": session.mint(),
+        "acknowledgement_uuid": acknowledgement_uuid,
         "message_uuid": message_uuid,
         "outcome": outcome,
         "note": note,
         "acknowledged_at": _utc(session.now()),
-        "holder_session_id": session.session_id,
+        "holder_session_uuid": session.session_uuid,
     }
     return yaml.safe_dump(fields, sort_keys=False, allow_unicode=True)
 
 
 def read_engine_mail(session: StewardSession) -> EngineMail:
-    """Every engine's unread mail for the request, in each stream's order up to any gap; unreadable mail is rejected."""
-    require_holder(session.log_root, session.request, session.session_id)
-    mail = EngineMail([], [], [], {})
+    """Every engine's unread mail for the request, in each stream's order (its messages' time-ordered UUIDs); unreadable
+    mail is rejected."""
+    require_holder(session.log_root, session.request, session.session_uuid)
+    mail = EngineMail([], [], [])
+    rejection_acknowledgement_paths: list[Path] = []
     for engine in engines_with_streams(session.queue, session.request):
         stream = StreamAddress(session.request, engine, TO_STEWARD)
-        messages = session.queue.messages(stream)
         acknowledged = session.queue.acknowledged(stream)
-        present = {stored.sequence for stored in messages}
-        gap = next((sequence for sequence in range(1, max(present, default=0) + 1) if sequence not in present), None)
-        if gap is not None:
-            mail.gaps[engine] = gap
-        for stored in messages:
-            if stored.message_uuid in acknowledged or (gap is not None and stored.sequence > gap):
+        for stored in session.queue.messages(stream):
+            if stored.message_uuid in acknowledged:
                 continue
             read = _read(stored, session, engine)
             if isinstance(read, str):
-                session.queue.add_acknowledgement(
-                    stream, stored.message_uuid, _acknowledgement(session, stored.message_uuid, REJECTED, read)
-                )
+                rejection_acknowledgement_paths.append(session.acknowledge_message(stream, stored.message_uuid, REJECTED, read))
                 mail.rejected.append((engine, stored.message_uuid, read))
                 continue
             message = EngineMessage(engine, stored, *read)
             (mail.ask_back if message.framing_failed else mail.routable).append(message)
+    if mail.rejected:
+        session.commit_written(rejection_acknowledgement_paths, "engine messages rejected")
     return mail
 
 
@@ -170,7 +178,7 @@ def _find(session: StewardSession, engine: str, message_uuid: str) -> EngineMess
 def acknowledge(session: StewardSession, engine: str, message_uuid: str, outcome: str, note: str) -> None:
     """Record that an engine's message was acted on, or deferred with a reason. A message that failed the framing check
     is never acted on as framed: it is asked back (`ask_back`) or deferred."""
-    require_holder(session.log_root, session.request, session.session_id)
+    require_holder(session.log_root, session.request, session.session_uuid)
     if not note.strip():
         raise InvalidArgument("say what was done with the message" if outcome == ACTED_ON else "--reason says why the message is deferred")
     message = _find(session, engine, message_uuid)
@@ -179,48 +187,47 @@ def acknowledge(session: StewardSession, engine: str, message_uuid: str, outcome
             f"the message {message_uuid} failed the framing check, so it is not routed: ask the engine back with ask-back"
         )
     stream = StreamAddress(session.request, engine, TO_STEWARD)
-    session.queue.add_acknowledgement(stream, message_uuid, _acknowledgement(session, message_uuid, outcome, note.strip()))
+    path = session.acknowledge_message(stream, message_uuid, outcome, note.strip())
+    session.commit_written([path], f"{engine} message {message_uuid} {outcome}")
 
 
 def send_to_engine(
     session: StewardSession, engine: str, kind: str, body: str, ask: str | None = None, reply_to: str | None = None
 ) -> StoredMessage:
     """Send one of the steward's kinds to an engine, carrying the request's holder epoch."""
-    held = require_holder(session.log_root, session.request, session.session_id)
+    held = require_holder(session.log_root, session.request, session.session_uuid)
     if kind not in kinds_sent_by(STEWARD):
         raise InvalidArgument(f"`{kind}` is not a kind the steward sends ({', '.join(sorted(kinds_sent_by(STEWARD)))})")
     if not body.strip():
         raise InvalidArgument("the body is empty")
     if ask is not None:
-        require_identifier("ask", ask)
+        require_ask_identifier(ask)
     if reply_to is not None and uuid_version(reply_to) is None:
         raise InvalidArgument(f"reply_to `{reply_to}` is not a message's UUID")
     message_uuid = session.mint()
-
-    def render(sequence: int) -> str:
-        header: dict[str, Any] = {
-            "message_uuid": message_uuid,
-            "request": session.request,
-            "ask": ask,
-            "engine": engine,
-            "direction": TO_ENGINE,
-            "sequence": sequence,
-            "kind": kind,
-            "reply_to": reply_to,
-            "holder_epoch": held.epoch,
-            "authentication": "",
-            "sent_at": _utc(session.now()),
-        }
-        present = {key: value for key, value in header.items() if value is not None}
-        return f"---\n{yaml.safe_dump(present, sort_keys=False, allow_unicode=True)}---\n\n{body.strip()}\n"
-
-    return session.queue.append_message(StreamAddress(session.request, engine, TO_ENGINE), message_uuid, render)
+    header: dict[str, Any] = {
+        "message_uuid": message_uuid,
+        "request": session.request,
+        "ask": ask,
+        "engine": engine,
+        "direction": TO_ENGINE,
+        "kind": kind,
+        "reply_to": reply_to,
+        "holder_epoch": held.epoch,
+        "authentication": "",
+        "sent_at": _utc(session.now()),
+    }
+    present = {key: value for key, value in header.items() if value is not None}
+    text = f"---\n{yaml.safe_dump(present, sort_keys=False, allow_unicode=True)}---\n\n{body.strip()}\n"
+    path = session.queue.append_message(StreamAddress(session.request, engine, TO_ENGINE), message_uuid, text)
+    session.commit_written([path], f"{kind} {message_uuid} to {engine}")
+    return StoredMessage(message_uuid, text)
 
 
 def ask_back(session: StewardSession, engine: str, message_uuid: str, question: str) -> str:
     """For a message that failed the framing check: reply with a `question` asking what it falls short on, instead of
     routing it, and acknowledge it. A repeat finds the reply already sent and sends no second one. Returns the reply's UUID."""
-    require_holder(session.log_root, session.request, session.session_id)
+    require_holder(session.log_root, session.request, session.session_uuid)
     message = _find(session, engine, message_uuid)
     if not message.framing_failed:
         raise InvalidArgument(f"the message {message_uuid} passed the framing check; route it as framed")
@@ -232,5 +239,6 @@ def ask_back(session: StewardSession, engine: str, message_uuid: str, question: 
     stream = StreamAddress(session.request, engine, TO_STEWARD)
     if message_uuid not in session.queue.acknowledged(stream):
         note = f"not routed: framing_check failed; asked back in {reply_uuid}"
-        session.queue.add_acknowledgement(stream, message_uuid, _acknowledgement(session, message_uuid, ACTED_ON, note))
+        path = session.acknowledge_message(stream, message_uuid, ACTED_ON, note)
+        session.commit_written([path], f"{engine} message {message_uuid} asked back")
     return reply_uuid

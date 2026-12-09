@@ -47,7 +47,7 @@ The consideration first proposed that every session is disposable. The maintaine
 
 ### What a run must record for any of this to work
 
-Per request and engine: the asks it holds, its state, its branch and worktree, the harness, the harness session identifiers, the host, where it is hosted and how to attach, the exact launch command and flags, and its mail position (unread in each direction, the oldest unread, the last sequence seen). The request record lives in the group workspace; machine-specific values stay in git-ignored runtime state beside it.
+Per request and engine: the asks it holds, its state, its branch and worktree, the harness, the harness session identifiers, the host, where it is hosted and how to attach, the exact launch command and flags, and its mail position (unread in each direction, the oldest unread, the last message UUID acknowledged). The request record lives in the group workspace; machine-specific values stay in git-ignored runtime state beside it.
 
 ### The holder
 

@@ -1,0 +1,46 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a25b02-befd-72f6-b484-d9308f423524
+ran_at: 2026-12-09T12:46:00Z
+branch: steward/routing-online
+mode: agentic
+lint:
+  findings: {}
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: intake-completeness, class: violation, note: "`.claude/guard-reports/2026-12-09-steward-routing-online.description.md:38` (§ Requested, the \"Side-branch rulings\" row): The row is marked `Done (f86d58d)`, but the diff carries out only part of the ruling."}
+  - {by: external-claims, class: violation, note: "`backlog/kernel-message-queue-paths-for-a-shared-request-log.md:23-24` (§ What): Two sentences in the new backlog item describe what the kernel's code does, with nothing cited:"}
+  - {by: reference-integrity, class: violation, note: "`backlog/request-log-commits-reach-the-shared-default-branch.md:36` (§ Intended Shape, Target): The Target repeats the merge rule from `guideline:reception-and-the-request-log` § The Request Log (\"merges it with a merge commit … never a …"}
+  - {by: reference-integrity, class: violation, note: "`src/steward_convergence_engine/messages/holders.py:3-6` (module docstring): The changed docstring repeats two rules that `guideline:messages-between-steward-and-engines` § The Steward's Tool (`hold`) owns: the holder event's file name …"}
+  - {by: decision-retrospective, class: violation, note: "`guidelines/messages-between-steward-and-engines.md:63`, also `src/steward_convergence_engine/messages/holders.py:3-6` and `:46-48`: The fixes add a new rule for the case where hosts disagree about the hold: \"where hosts' merged records …"}
+  - {by: decision-retrospective, class: advisory, note: "`src/steward_convergence_engine/request_log_branches.py:56` (`open_side_branch`) and `backlog/request-log-commits-reach-the-shared-default-branch.md:36`: The side branch is created from the default branch once and never takes the …"}
+  - {by: decision-retrospective, class: advisory, note: "`decisions/2026/12/2026-12-09-request-log-commits-go-on-the-group-workspaces-default-branch.md:25`: `decision:2026-11-27-one-pull-request-per-request-per-repository` governs the steward's pull requests."}
+  - {by: standards-conformance, class: violation, note: "`decisions/2026/12/2026-12-09-request-log-commits-go-on-the-group-workspaces-default-branch.md:4` (title, H1 line 16): The new title and Decision say records are committed on a side branch per host, but the slug still says \"commits go …"}
+  - {by: standards-conformance, class: violation, note: "`backlog/kernel-message-queue-paths-for-a-shared-request-log.md:32` (§ Context to Resume): The section holds only the owner."}
+  - {by: standards-conformance, class: violation, note: "`src/steward_convergence_engine/routing/group_workspace.py:45`: `locate_request_log`, and its injected parameter `locate_log` in both CLIs, says it finds something."}
+  - {by: standards-conformance, class: advisory, note: "`src/steward_convergence_engine/messages/holders.py:23`: `_EPOCH_NAME` now matches a holder event's file name (`{epoch}-{holder_event_uuid}.yaml`), not an epoch."}
+  - {by: standards-conformance, class: advisory, note: "`patterns/repeatable-procedure/acting-as-the-steward.md:41`: The recovery step's `<the steward's worktree>` placeholder is never resolved in this pattern or in `guideline:reception-and-the-request-log`, which says only \"under …"}
+  - {by: standards-conformance, class: advisory, note: "`src/steward_convergence_engine/request_log_branches.py:50-51, 68, 73-74`: Three refusal paths have no negative test: a malformed `host_uuid` in `side_branch_name`, an existing worktree with a detached HEAD, and a failed `git worktree …"}
+  - {by: reference-semantics, class: violation, note: "`decisions/2026/12/2026-12-09-request-log-commits-go-on-the-group-workspaces-default-branch.md:19` (Challenge Statement): The text says `decision:2026-12-03-the-request-log-is-a-record-of-events` \"names no branch and says nothing of how …"}
+  - {by: reference-semantics, class: violation, note: "`backlog/kernel-message-queue-paths-for-a-shared-request-log.md:24` (§ What), and the title at lines 4 and 17: The item says \"a message is named by its stream's sequence\", and the title says the change makes it so \"no two hosts write …"}
+  - {by: reference-semantics, class: violation, note: "`backlog/who-commits-engines-own-messages.md:31` (§ Context to Resume): The text cites `guideline:messages-between-steward-and-engines` § Holding a Request for \"only the request's holder writes for the steward\"."}
+  - {by: reference-semantics, class: advisory, note: "`backlog/request-log-commits-reach-the-shared-default-branch.md:32` (§ Context to Resume): The text cites `guideline:reception-and-the-request-log` § The Request Log for this: \"the files they add are new paths holding a UUID, so their …"}
+  - {by: ruling-conformance, class: violation, note: "`decisions/2026/12/2026-12-09-request-log-commits-go-on-the-group-workspaces-default-branch.md:25` (also `guidelines/reception-and-the-request-log.md:40`): The edited Decision now says a side branch \"reaches the default branch only as a …"}
+  - {by: ruling-conformance, class: violation, note: "`decisions/2026/12/2026-12-09-request-log-commits-go-on-the-group-workspaces-default-branch.md:25`: \"The steward opens or updates it, and merges it with a merge commit\" conflicts with …"}
+  - {by: ruling-conformance, class: violation, note: "`guidelines/messages-between-steward-and-engines.md:63` (code: `src/steward_convergence_engine/messages/holders.py:47`): The new rule \"where hosts' merged records hold one epoch twice, the name that sorts first holds\" accepts two …"}
+  - {by: ruling-conformance, class: escalation, note: "`decisions/2026/12/2026-12-09-request-log-commits-go-on-the-group-workspaces-default-branch.md:25`: Does `guideline:merging-and-changes` § One Pull Request per Request per Repository (\"Each request has one pull request per repository it …"}

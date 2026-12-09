@@ -22,9 +22,13 @@ This engine is built on the convergence engine kernel, pinned at one commit in `
 - **Run uv through `task`, or from the repository root.** uv's cache lives in `.uv-cache/` (git-ignored) so git applies this tree's configuration when uv fetches the pinned kernel. Python is 3.14 (`.python-version`), whatever the machine's global pin.
 - **Sign-off.** The `standards-maintainer` role signs Decisions here (`engine.yaml`, `ratifier_roles`). Before asking for a proposal to be ratified, run `procedure:consideration` (the kernel's `guideline:consideration`). A record is signed only with `task record -- ratify …`, which writes its ratification mark: when the approval was stated (`stated_at`, UTC) and the member who gave it (`member_uuid`), never a quote or a session (the kernel's `guideline:members-and-grants`).
 
+## Acting as the Steward
+
+A session that routes the group's requests, rather than changing this engine, follows `pattern:acting-as-the-steward` (`patterns/repeatable-procedure/acting-as-the-steward.md`).
+
 ## Where a Change Belongs
 
-The kernel's routing guidance: `guideline:repository-routing`, at the pinned commit: https://github.com/standards-driven-ai/convergence-engine-kernel/blob/9ee3324761b3ba2c1aac9cb47848f4238f87ff20/guidelines/repository-routing.md
+The kernel's routing guidance: `guideline:repository-routing`, at the pinned commit: https://github.com/standards-driven-ai/convergence-engine-kernel/blob/f7da9c836889c1ef3aed1e5a6fc6c29a73c87d3e/guidelines/repository-routing.md
 
 | Repository | Owns |
 | --- | --- |
@@ -45,8 +49,9 @@ The kernel's routing guidance: `guideline:repository-routing`, at the pinned com
 | Identity and purpose | `engine.yaml` |
 | Decisions | `decisions/registry.md` |
 | Vocabularies (the kernel's are read at its pinned commit) | `registries/registry.md` |
+| Procedures and shapes | `patterns/registry.md` |
 | Open items | `backlog/` |
 | Record templates (copied from the kernel) | `templates/records/` |
 | Lint configuration | `.engine-lint.yaml` |
 | Tasks | `Taskfile.yml` (`task --list`) |
-| Record kinds, the header and the shared terms | The kernel at the pinned commit: https://github.com/standards-driven-ai/convergence-engine-kernel/tree/9ee3324761b3ba2c1aac9cb47848f4238f87ff20 |
+| Record kinds, the header and the shared terms | The kernel at the pinned commit: https://github.com/standards-driven-ai/convergence-engine-kernel/tree/f7da9c836889c1ef3aed1e5a6fc6c29a73c87d3e |

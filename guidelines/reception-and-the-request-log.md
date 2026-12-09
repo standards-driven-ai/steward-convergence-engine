@@ -2,11 +2,12 @@
 guideline_uuid: a23e64da-f655-40a5-860d-eab5b14e0b85
 guideline_slug: reception-and-the-request-log
 title: "Reception and the Request Log"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
-related_records:
+governed_by:
   - {record_kind: decision, record_uuid: 4e85d33c-1c21-4b49-b40f-9260b965ba5f, record_title: "Reception places every inbound message in a request before any session works on it"}
   - {record_kind: decision, record_uuid: cb9eed39-8f9c-4b21-947c-d1b2dbed7834, record_title: "The request log is a record of events in the group workspace, built to be shared across hosts"}
+  - {record_kind: decision, record_uuid: f8f77e32-0e6b-421a-b691-9f9e4dd0c02d, record_title: "The request log goes on a side branch per request, merged with the request's other pull requests"}
 ---
 
 # Reception and the Request Log
@@ -26,7 +27,7 @@ How every inbound message from a person is placed in a request, and how the requ
 - **Reception asks the member** before adding to a request with no binding when the closed questions disagree or are unsure, and before anything that would amend or cancel work in flight. The question is about the need, in the member's words.
 - **Reception never** authorizes (the tools check grants and assurance, `guideline:channels-identity-and-presentation` § Channels and Identity), amends an ask, or drops a message. A message nobody confirms stays in the log as unplaced, shown to that member until placed.
 - **Every placement is announced and can be undone.** A corrected placement is recorded locally, as a misroute is (`guideline:routing` § Misroutes and What Is Sent).
-- Repeating a spoken request back before work starts is a group's option, not a rule.
+- Sharing an ask's restatement with the member is the member's option, and never holds routing (`guideline:routing` § Asks).
 - Until the interface exists, the member speaks to a steward session in the harness, and that session performs reception through the tools: there the first reader is a model, and the closed questions and the announcement are the guard.
 
 ## The Request Log
@@ -35,7 +36,10 @@ How every inbound message from a person is placed in a request, and how the requ
 - It is a **record of events**: one file per event, each with its own time-ordered identifier, added and never edited. Events include a request opened, an ask added or amended, an ask's state changed, a run started or ended, a message placed (§ Reception), a holder changed (`guideline:messages-between-steward-and-engines` § Holding a Request), and a routing decision. Messages and their acknowledgements (`guideline:messages-between-steward-and-engines` § The Message Queue) are part of the same record.
 - **Current state is derived** by reading the events, and may be cached locally. It is never the thing of record.
 - **States belong to asks**, from the closed list in `registry:ask-states`. A request is active while any ask is in flight and quiet otherwise, since a request is never done (`guideline:routing` § Asks). A configurable way to retire requests quiet for a long time, and to archive old messages to save storage, will follow.
-- The steward's program **commits** events and acknowledged messages as they occur. Standards and settings still go through pull requests.
+- The steward's program **commits** each event, message and acknowledgement it writes as it is written, and nothing else with it, on the request's side branch `request-log/<request_uuid>`, in its own worktree for that request under the group workspace's `.claude/worktrees/`, which the workspace must git-ignore; the member's checkout is never touched. Hosts writing one request share its branch. Every file it writes is a new path holding a UUID, written once and never edited; the message queue names each file by a UUID minted for it (the kernel's `pattern:engine-message` § Where It Is Kept). A record it cannot commit is reported as an error naming it, never left uncommitted in silence. Engines' own messages are not committed yet (`backlog:who-commits-engines-own-messages`).
+- The side branch is the request's own pull request in the group workspace (`guideline:merging-and-changes` § One Pull Request per Request per Repository), merged with the request's other pull requests by whoever its § Who Merges names. Those merge as its § Squash Merging sets; the request log's pull request always merges by a merge commit, squash merging on or off, so every host's history is kept. The request log's own commits, and a host taking in the default branch or another host's commits, are merged, never fast-forwarded, rebased or force-pushed. Until pushing is built, nothing is pushed (`backlog:request-log-commits-reach-the-shared-default-branch`). Standards and settings still go through pull requests.
 - **What is true only of one machine stays out of the record**: paths, process and terminal identifiers, a harness's session identifiers. These are kept beside the record, git-ignored, keyed by a host identifier, so a second host adds its own and disturbs nothing.
 - A request's entry carries what placing a message needs: a one-line intent summary, its participants, where its conversation is already happening, its open questions and whom each waits on.
 - Every event names the host and session that wrote it by identifier, never by path.
+- **A steward session's identifier is its `session_uuid`**: a version 4 UUID that `steward-route open` mints and prints, which every later command of that session is given.
+- The kinds of event in a request's stream are `registry:request-log-event-kinds`, and their fields `pattern:request-log-event`; `steward-route` writes them (`guideline:routing` § The Routing Tool).

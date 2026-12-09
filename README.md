@@ -2,8 +2,6 @@
 
 Takes what the people of a group need, routes each ask to the engine that rules its result, and tracks it to completion.
 
-> **Status:** starting. Its standards, the Decisions that back them and its backlog are being written; no standards package is signed yet.
-
 ## What this is
 
 A convergence engine: standards, guardrails, records and tools that direct AI agents so that independent sessions given the same request reach the same result. This one covers a single discipline, stated above. It is built on the [convergence engine kernel](https://github.com/standards-driven-ai/convergence-engine-kernel), pinned at one commit in `pyproject.toml`, and works on its own: a steward is optional.
@@ -19,8 +17,8 @@ A convergence engine: standards, guardrails, records and tools that direct AI ag
 | This engine's vocabularies | `registries/registry.md` |
 | Open ideas, improvements, gaps and debt | `backlog/README.md` |
 | Record shapes (copied from the kernel) | `templates/records/` |
-| What every record's header holds, and why | The kernel's [`artifact-types/registry.md`](https://github.com/standards-driven-ai/convergence-engine-kernel/blob/9ee3324761b3ba2c1aac9cb47848f4238f87ff20/artifact-types/registry.md) at the pinned commit |
-| The terms every engine shares | The kernel's [`registries/terms.md`](https://github.com/standards-driven-ai/convergence-engine-kernel/blob/9ee3324761b3ba2c1aac9cb47848f4238f87ff20/registries/terms.md) |
+| What every record's header holds, and why | The kernel's [`artifact-types/registry.md`](https://github.com/standards-driven-ai/convergence-engine-kernel/blob/f7da9c836889c1ef3aed1e5a6fc6c29a73c87d3e/artifact-types/registry.md) at the pinned commit |
+| The terms every engine shares | The kernel's [`registries/terms.md`](https://github.com/standards-driven-ai/convergence-engine-kernel/blob/f7da9c836889c1ef3aed1e5a6fc6c29a73c87d3e/registries/terms.md) |
 | What lint checks | `.engine-lint.yaml`; run `task lint` |
 | Every task | `task --list` |
 

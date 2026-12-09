@@ -8,7 +8,7 @@ standing: active
 
 # Steward Configuration Options
 
-The steward's own options of the group's `group-configuration.yaml`, which sit under `engines.steward` in that file, in the kernel's shape: a key starts with its tier's section, and the kernel's reader takes each option's values and default from its row (the kernel's `guideline:configuration` § Group Configuration). Backed by `decision:2026-11-27-bringing-a-steward-online-names-the-group-workspace`, which sets the first tier.
+The steward's own options of the group's `group-configuration.yaml`, which sit under `engines.steward` in that file, in the kernel's shape: a key starts with its tier's section, and the kernel's reader takes each option's values and default from its row (the kernel's `guideline:configuration` § Group Configuration). Backed by `decision:2026-11-27-bringing-a-steward-online-names-the-group-workspace`, which sets the first tier, `decision:2026-12-09-sharing-an-asks-restatement-is-an-option-that-never-holds-routing`, and `decision:2026-12-09-the-request-log-goes-on-a-side-branch-per-request`.
 
 ## group-configuration.yaml
 
@@ -16,10 +16,12 @@ The steward's own options of the group's `group-configuration.yaml`, which sit u
 | --- | --- | --- | --- | --- |
 | `set_at_initialization` | Mapping | Not set | `decision:2026-11-27-bringing-a-steward-online-names-the-group-workspace` | The steward's options initialization asks a member to choose |
 | `set_at_initialization.review_changes_and_assumptions` | `true` or `false` | `true` | `decision:2026-11-27-bringing-a-steward-online-names-the-group-workspace` | Whether the steward brings each Change and each recorded Assumption to the member to review. Off, they are recorded and can be read, but the steward does not ask the member to review them |
-| `set_at_initialization.restate_requests` | `true` or `false` | `true` | `decision:2026-11-27-bringing-a-steward-online-names-the-group-workspace` | Whether the steward restates a request back to the member, and waits for the member to confirm it, before work starts. Off, work starts on the request as given |
+| `set_at_initialization.share_restated_asks` | `true` or `false` | `false` | `decision:2026-12-09-sharing-an-asks-restatement-is-an-option-that-never-holds-routing` | Whether the steward shares each ask's restatement with the member, in the member's words, as it routes the ask. Sharing never holds routing: the steward does not wait for a confirmation. Off, the route report alone tells the member how each ask was understood and routed |
+| `other` | Mapping | Not set | `decision:2026-12-09-the-request-log-goes-on-a-side-branch-per-request` | The steward's options whose default applies until it is changed |
+| `other.pull_requests_merged_by` | `maintainer` or `steward` | `maintainer` | `decision:2026-12-09-the-request-log-goes-on-a-side-branch-per-request` | Who merges a request's pull requests, its request-log pull request among them, until open source. `steward`: the steward merges them when it organizes their merge. The group's alone (`guideline:merging-and-changes` § Who Merges; the kernel's `backlog:group-and-personal-settings`) |
 
 Initialization's other first-tier questions are answered by settings with homes of their own, so they are not repeated here:
 
-- **Where the group workspace lives:** this machine's workspace directory and `members_and_grants_workspace_uuid` in each repository's `.engine-lint.yaml` (the kernel's `guideline:members-and-grants` § Where Members and Grants Are Read).
+- **Where the group workspace lives:** this machine's kernel settings name it, for routing and for members and grants alike (the kernel's `guideline:configuration` § This Machine's Settings).
 - **Who signs each Change:** `change_signer` (`person` or `none`) in the repository's `.engine-review.yaml`, cascading by directory (the kernel's `registry:configuration-keys`).
 - **Whether to read a Decision before ratifying it, or state it to an agent:** the kernel's own option, `set_at_initialization.ratification`.

@@ -2,14 +2,15 @@
 guideline_uuid: a822a0dc-ff2a-4848-94c6-b3c20bd21086
 guideline_slug: merging-and-changes
 title: "Merging and Changes"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
-related_records:
+governed_by:
   - {record_kind: decision, record_uuid: df74ec28-5019-4e34-a20e-e3e8b9995611, record_title: "One pull request per request per repository, merged by the steward as engines report ready"}
   - {record_kind: decision, record_uuid: e5e3daad-7dd6-4c9f-b7f7-8bd3a66fe0a0, record_title: "Squash merges are off by default, set when the steward is initialized"}
   - {record_kind: decision, record_uuid: 0860b154-2265-43ef-b890-03c2588c4218, record_title: "A member may sign each Change, and a group may opt out"}
   - {record_kind: decision, record_uuid: 0b7cd3a2-ca59-4b76-b690-07fcf7348991, record_title: "The steward commits its operational records directly"}
   - {record_kind: decision, record_uuid: e332d8df-68d5-4a3f-992a-71a946addf8d, record_title: "The maintainer merges for now; after open source each engine may merge its own pull requests"}
+  - {record_kind: decision, record_uuid: f8f77e32-0e6b-421a-b691-9f9e4dd0c02d, record_title: "The request log goes on a side branch per request, merged with the request's other pull requests"}
 ---
 
 # Merging and Changes
@@ -40,6 +41,7 @@ How a request's work becomes pull requests, how engines' branches are integrated
 - When a group turns squash merging on for a repository, a tool generates the paths files of the Changes already there, once, in one pass over history that groups commits by trailer. From then on each Change has its paths file before its pull request merges.
 - When a group turns squash merging off again, the paths files already written are kept; new Changes simply get none.
 - With squash merging off, the steward merges by merge commit or rebase. It never squashes, however many Changes the pull request holds.
+- The request log's pull request always merges by a merge commit, squash merging on or off (`guideline:reception-and-the-request-log` § The Request Log).
 - With squash merging on, the steward does not write or read the squash commit's message to link it. The commit belongs to the Changes whose paths files it adds, and every path it changes must be listed by one of them.
 - If a commit on the default branch fails that check, the steward stops merging into that repository until a member repairs or waives the failure.
 - A check fetches a pull request's commits only when it needs them. The trailer check (every commit names one Change) and, where squash is on, the paths-file check (each file equals its Change's trailered commits) need them. The default-branch squash check reads one commit and its parent. Record lint and the review battery read the pull request's tree and its diff from the base, not the commits between. Any check that needs commits it cannot resolve, such as a range crossing a shallow clone's boundary, fails rather than passing on an empty answer.
@@ -53,12 +55,12 @@ How a request's work becomes pull requests, how engines' branches are integrated
 
 ## What the Steward Commits Directly
 
-- The steward commits its operational records directly, without a pull request.
+- The steward commits its operational records directly: a request's log is committed on its side branch with no person's review, and that branch is the request's pull request in the group workspace, merged as § Who Merges says (`guideline:reception-and-the-request-log` § The Request Log).
 - Standards, settings and Decisions still go through pull requests, as in any engine.
 - The steward is an engine, and follows the kernel's rules for engines in everything else.
 
 ## Who Merges
 
-- **Until open source:** the maintainer merges every pull request.
+- **Until open source:** the maintainer merges every pull request, unless the group sets `other.pull_requests_merged_by` to `steward` (`registry:steward-configuration-options`; the group's alone, so a member's own setting is refused); then the steward merges a request's pull requests, its request log's among them, when it organizes their merge.
 - **After open source:** whether agents merge a pull request once it is ready is configurable per engine.
 - **At general availability:** merging by hand is not the default.

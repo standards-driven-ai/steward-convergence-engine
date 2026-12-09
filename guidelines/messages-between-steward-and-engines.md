@@ -2,9 +2,9 @@
 guideline_uuid: 887927c2-2179-41ac-97af-898c571737ae
 guideline_slug: messages-between-steward-and-engines
 title: "Messages Between the Steward and Engines"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
-related_records:
+governed_by:
   - {record_kind: decision, record_uuid: 05c2460e-4199-4a6b-a5e1-b1355438fe2c, record_title: "The steward and an engine exchange messages through a message queue; neither reads the other's transcript"}
   - {record_kind: decision, record_uuid: a7beb95a-8c83-4019-a707-f76a29ed004e, record_title: "A message is delivered at least once and acted on once"}
   - {record_kind: decision, record_uuid: 3472be2e-e819-4d76-ad71-e3b27bccd453, record_title: "A wake carries identifiers only, and each harness delivers it its own way"}
@@ -31,10 +31,10 @@ How the steward and an engine exchange messages: the queue and its files, delive
 
 - **At least once.** A message stays unread until the receiver's tool records an acknowledgement for it (§ The Message Queue). A crash before that means it is offered again.
 - **Acted on once.** The receiver's tool refuses to act on a message identifier it has already acknowledged. What a message causes carries an identifier derived from the message's own, so a repeat produces the same thing and not a second one (§ Holding a Request).
-- **Order within one stream only**, by the sender's sequence. A gap is reported and never skipped. Nothing is ordered across streams, across engines, or by clock.
+- **Order within one stream only**, by the time-ordered UUID that names each message (the kernel's `guideline:engine-messages` § Where Messages Are Kept). Nothing is ordered across streams or across engines.
 - **A reply the sender needs is a message** that names the one it answers.
 - **Unreadable mail is rejected** by the tool, with a rejection the sender can see. It never becomes an obligation of the session.
-- **Loss is loud.** The steward's log shows every message not yet acknowledged and for how long.
+- **Loss is loud.** The steward's log shows every message not yet acknowledged and for how long. A message still to arrive by a later merge is not detected, and a later one may be acted on first (the kernel's `decision:2026-12-09-queue-files-are-named-by-their-own-uuid-so-merges-never-conflict` § Consequences; `backlog:queue-detects-a-message-still-to-arrive`).
 
 ## Waking a Session
 
@@ -57,12 +57,12 @@ How the steward and an engine exchange messages: the queue and its files, delive
 
 ## The Steward's Tool
 
-`steward-messages` (`task messages -- …`) is the steward's side of one request's queue, kept with the request log in the group workspace (`--log-root`). Every command that writes requires the session to hold the request (`--session-id`), so a replaced session writes nothing.
+`steward-messages` (`task messages -- …`) is the steward's side of one request's queue, kept with the request log in the group workspace, which it finds as `steward-route` does (`guideline:routing` § The Routing Tool). Every command that writes requires the session to hold the request (`--session-uuid`, the steward session's UUID: `guideline:reception-and-the-request-log` § The Request Log), so a replaced session writes nothing, and each write is committed as it is made.
 
 - **`environment`** prints what an engine session for the request is started with: `STEWARD_MESSAGE_QUEUE`, the queue's address, and `STEWARD_REQUEST_ID`. The session host sets both for every engine session it starts; the kernel's `engine-signal` finds the queue from them.
-- **`hold`** takes the hold. Each new holder is an event `holders/{request}/{epoch}.yaml` in the request log, created by only one writer, which raises the epoch; a session already holding keeps its epoch.
-- **`mail`** lists engines' unread messages in each stream's order, rejects unreadable mail with an acknowledgement the engine sees, and reports a gap, holding later mail.
-- **`ack ENGINE MESSAGE --note`** and **`defer ENGINE MESSAGE --reason`** close a message. **`send ENGINE KIND --body`** sends one of the steward's kinds, carrying the epoch.
+- **`hold`** takes the hold. Each new holder is an event `holders/{request}/{epoch}-{holder_event_uuid}.yaml` in the request log, created by only one writer, which raises the epoch; a session already holding keeps its epoch.
+- **`mail`** lists engines' unread messages in each stream's order, and rejects unreadable mail with an acknowledgement the engine sees.
+- **`ack ENGINE MESSAGE --note`** and **`defer ENGINE MESSAGE --reason`** close a message. **`send ENGINE KIND --body`** sends one of the steward's kinds, carrying the epoch, only to an engine in this machine's engine catalog (`--cache`).
 - **A message whose `framing_check` is `failed` is not routed.** `ack` refuses it; **`ask-back ENGINE MESSAGE --question`** replies with a `question` naming it in `reply_to` and asking what it falls short on, then acknowledges it as not routed. A repeat finds the reply already sent and sends none.
 
 The tool reads and writes the queue through the kernel's transport, and takes the kinds each side sends from `registry:message-kinds` at the pinned kernel. The one part of the layout it reads itself is the list of engines with a stream for a request, which the kernel's transport does not offer.

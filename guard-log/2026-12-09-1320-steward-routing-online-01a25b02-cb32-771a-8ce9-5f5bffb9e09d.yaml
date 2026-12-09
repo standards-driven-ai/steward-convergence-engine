@@ -1,0 +1,42 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a25b02-cb32-771a-8ce9-5f5bffb9e09d
+ran_at: 2026-12-09T13:20:00Z
+branch: steward/routing-online
+mode: agentic
+lint:
+  findings: {}
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: token-efficiency, class: advisory, note: "`registries/steward-configuration-options.md` (row `other.pull_requests_merged_by`, Description): The row repeats the refusal rule (\"a member's own setting is refused\") and gives the reason for it (\"since the kernel cannot yet mark an …"}
+  - {by: token-efficiency, class: advisory, note: "`guidelines/reception-and-the-request-log.md:40` (§ The Request Log, side-branch bullet): One sentence now cites `guideline:merging-and-changes` three times: § One Pull Request per Request per Repository, § Squash Merging and § Who Merges."}
+  - {by: ratification-backing, class: violation, note: "`decisions/2026/12/2026-12-09-the-request-log-goes-on-a-side-branch-per-request.md:31-32` (mark at :10): 950d3e2 rewrote two Decision bullets but left the mark as it was (`stated_at: \"2026-12-09T13:05:20Z\"`)."}
+  - {by: intake-completeness, class: violation, note: "`decisions/2026/12/2026-12-09-the-request-log-goes-on-a-side-branch-per-request.md` § Decision, bullets 3–4 (lines 31–32): Commit 950d3e2 edits this Decision under its 2026-12-09T13:05:20Z mark: it narrows the no-rebase rule, adds …"}
+  - {by: intake-completeness, class: advisory, note: "`backlog/request-log-commits-reach-the-shared-default-branch.md` § Intended Shape (line 36): The deferred target now also covers removing a request's worktree once its pull request merges."}
+  - {by: intake-completeness, class: advisory, note: "`src/steward_convergence_engine/identifiers.py:16` (`require_request_uuid`; also `request_log_branches.py:51` and `routing/operations.py:95`): 950d3e2 completes the side-branch ruling's \"UUID names\" for requests: a request must be a …"}
+  - {by: intake-completeness, class: advisory, note: "`decisions/2026/12/2026-12-09-the-request-log-goes-on-a-side-branch-per-request.md` § Decision, bullet 3 (line 31): The description's summary of this Decision (line 49) still gives the old wording: \"merged by a merge commit … Nothing is …"}
+  - {by: standards-conformance, class: violation, note: "`src/steward_convergence_engine/identifiers.py:16`: The new `require_request_uuid` says a request's identifier must be a UUID."}
+  - {by: standards-conformance, class: advisory, note: "`src/steward_convergence_engine/identifiers.py:18`: `require_request_uuid` accepts a UUID of any version, but its docstring says \"as `steward-route open` mints it\", and `open` mints a version 7 UUID (`mint_time_ordered_uuid`)."}
+  - {by: reference-integrity, class: advisory, note: "`decisions/2026/12/2026-12-09-the-request-log-goes-on-a-side-branch-per-request.md:31`: \"merged ... as `guideline:merging-and-changes` § Squash Merging sets, by a merge commit while squash is off\" names its owner and then restates it …"}
+  - {by: reference-semantics, class: violation, note: "`decisions/2026/12/2026-12-09-the-request-log-goes-on-a-side-branch-per-request.md:31` (§ Decision, third bullet): The bullet says the request's pull request is \"merged ... as `guideline:merging-and-changes` § Squash Merging sets, by a …"}
+  - {by: decision-retrospective, class: violation, note: "`decisions/2026/12/2026-12-09-the-request-log-goes-on-a-side-branch-per-request.md:31-32` (§ Decision): The Decision was edited after its mark (`stated_at` 2026-12-09T13:05:20Z) and these edits change what it rules."}
+  - {by: decision-retrospective, class: advisory, note: "`decisions/2026/12/2026-12-09-the-request-log-goes-on-a-side-branch-per-request.md:31` and `guidelines/reception-and-the-request-log.md:40`: If a group turns squash merging on, the request log's commits reach the default branch only …"}
+  - {by: decision-retrospective, class: advisory, note: "`src/steward_convergence_engine/identifiers.py:16-20` (`require_request_uuid`): Existing guidance was not consulted."}
+  - {by: ruling-conformance, class: violation, note: "`src/steward_convergence_engine/configuration/preferences.py:55-61`, with `guidelines/merging-and-changes.md:63`, `registries/steward-configuration-options.md:21` and …"}
+  - {by: ruling-conformance, class: pending-approval, note: "`decisions/2026/12/2026-12-09-the-request-log-goes-on-a-side-branch-per-request.md:31-32`"}
+  - {by: ruling-conformance, class: advisory, note: "`src/steward_convergence_engine/identifiers.py:16-20`, used at `request_log_branches.py:51` and `routing/operations.py:95`"}

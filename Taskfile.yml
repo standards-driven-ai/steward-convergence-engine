@@ -36,9 +36,19 @@ tasks:
       - uv run --frozen pytest
 
   messages:
-    desc: "The steward's side of a request's message queue (task messages -- --log-root … --request … --session-id … hold|mail|ack|defer|send|ask-back|environment)"
+    desc: "The steward's side of a request's message queue (task messages -- --request … --session-uuid … hold|mail|ack|defer|send|ask-back|environment)"
     cmds:
       - uv run --frozen steward-messages {{.CLI_ARGS}}
+
+  config:
+    desc: "The group's configuration and this machine's settings, from the kernel (task config -- get|list|machine set-group-workspace|machine show …; task config -- --help)"
+    cmds:
+      - uv run --frozen engine-config {{.CLI_ARGS}}
+
+  route:
+    desc: "Route asks: the catalog, requests, routing decisions and corrections in the request log, and engine sessions (task route -- catalog|open|record|correct|start|sessions|stop …; task route -- --help)"
+    cmds:
+      - uv run --frozen steward-route {{.CLI_ARGS}}
 
   pre-commit:
     desc: Everything the pre-commit hook runs
@@ -69,6 +79,16 @@ tasks:
     desc: "Messages to and from the steward (task signal -- send|answer|inbox|ack|defer|wait …; task signal -- --help)"
     cmds:
       - uv run --frozen engine-signal {{.CLI_ARGS}}
+
+  review:
+    desc: "The review battery's tooling (task review -- scope|write-context|write-reviewers|…; task review -- --help)"
+    cmds:
+      - uv run --frozen engine-review {{.CLI_ARGS}}
+
+  measure:
+    desc: "Record an observed measure, or report all seven (task measure -- record intake|request|question|blind-readers …; task measure -- report)"
+    cmds:
+      - uv run --frozen engine-measure {{.CLI_ARGS}}
 
   harness:
     desc: "Install what a harness needs here (task harness -- install [--harness claude-code|opencode]; task harness -- --help)"

@@ -1,0 +1,27 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a25b02-cfae-71f6-9c82-c1cf063db7b4
+ran_at: 2026-12-09T13:30:00Z
+branch: steward/routing-online
+mode: agentic
+lint:
+  findings: {}
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: decision-retrospective, class: advisory, note: "`guidelines/merging-and-changes.md:44` (§ Squash Merging), with `decisions/2026/12/2026-12-09-the-request-log-goes-on-a-side-branch-per-request.md` § Decision, bullet 3: The approved rule that the request log's pull request always …"}
+  - {by: standards-conformance, class: advisory, note: "`tests/test_steward_messages.py:197` and `tests/test_steward_route.py:249`: Both new parametrized tests take `request_identifier` and then rebind it with `request = request_identifier`, so one value has two names."}
