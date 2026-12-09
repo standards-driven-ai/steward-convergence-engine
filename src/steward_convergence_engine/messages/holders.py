@@ -54,6 +54,7 @@ def take_hold(
     log_root: Path,
     request: str,
     session_uuid: str,
+    host_uuid: str,
     now: Callable[[], datetime.datetime],
     mint: Callable[[], str],
     commit: CommitRecords,
@@ -70,6 +71,7 @@ def take_hold(
         "epoch": epoch,
         "session_uuid": session_uuid,
         "replaces_session_uuid": held.session_uuid if held else None,
+        "host_uuid": host_uuid,
         "taken_at": now().astimezone(datetime.UTC).isoformat().replace("+00:00", "Z"),
     }
     try:

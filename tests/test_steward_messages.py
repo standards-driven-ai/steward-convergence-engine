@@ -16,6 +16,8 @@ from convergence_engine_kernel.discovery import cache
 from convergence_engine_kernel.discovery.manifest import EngineManifest
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter
+from convergence_engine_kernel.grants.workspaces import WORKSPACE_DIRECTORY_VARIABLE
+from convergence_engine_kernel.machine_settings import mint_host_uuid
 from convergence_engine_kernel.messages.compose import (
     TO_ENGINE,
     TO_STEWARD,
@@ -51,6 +53,7 @@ FAILED_NEED = "01a2546f-53ab-70ce-85a8-edb104a23873"  # written by engine-signal
 PASSED_READY = "01a2546f-56c2-7230-8fc5-40d77f4c376d"  # written by engine-signal, passed
 FIXTURE_QUEUE = Path(__file__).parent / "fixtures" / "engine-signal-queue"
 NOW = datetime.datetime(2026, 12, 8, 9, 30, tzinfo=datetime.UTC)
+HOST = "4f1c2a9e-0000-4000-8000-0000000000a5"
 
 
 def minter() -> Callable[[], str]:
@@ -75,6 +78,14 @@ def no_commits_carried_over() -> None:
     COMMITS.clear()
 
 
+@pytest.fixture(autouse=True)
+def machine_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """This machine's workspace directory, and so the kernel's machine settings beside it, kept inside the test."""
+    directory = tmp_path / "configuration" / "workspaces.yaml"
+    monkeypatch.setenv(WORKSPACE_DIRECTORY_VARIABLE, str(directory))
+    return directory
+
+
 @pytest.fixture
 def log_root(tmp_path: Path) -> Path:
     shutil.copytree(FIXTURE_QUEUE, tmp_path / QUEUE)
@@ -86,7 +97,7 @@ def session(log_root: Path, label: str = "steward-session-a") -> StewardSession:
 
 
 def holding(log_root: Path, label: str = "steward-session-a") -> StewardSession:
-    take_hold(log_root, REQUEST, sid(label), lambda: NOW, minter(), record_commit)
+    take_hold(log_root, REQUEST, sid(label), HOST, lambda: NOW, minter(), record_commit)
     return session(log_root, label)
 
 
@@ -125,17 +136,17 @@ def test_a_request_that_is_not_an_identifier_gets_no_environment(log_root: Path)
 
 
 def test_the_first_hold_is_epoch_one_and_holding_again_keeps_it(log_root: Path) -> None:
-    assert take_hold(log_root, REQUEST, sid("a"), lambda: NOW, minter(), record_commit).epoch == 1
-    assert take_hold(log_root, REQUEST, sid("a"), lambda: NOW, minter(), record_commit).epoch == 1
+    assert take_hold(log_root, REQUEST, sid("a"), HOST, lambda: NOW, minter(), record_commit).epoch == 1
+    assert take_hold(log_root, REQUEST, sid("a"), HOST, lambda: NOW, minter(), record_commit).epoch == 1
     assert current_holder(log_root, REQUEST) is not None
 
 
 def test_a_new_holder_raises_the_epoch_and_the_replaced_session_writes_nothing(log_root: Path) -> None:
     replaced = holding(log_root, "a")
-    take_hold(log_root, REQUEST, sid("b"), lambda: NOW, minter(), record_commit)
+    take_hold(log_root, REQUEST, sid("b"), HOST, lambda: NOW, minter(), record_commit)
     assert require_holder(log_root, REQUEST, sid("b")).epoch == 2
     event = yaml.safe_load((log_root / "holders" / REQUEST / "000002.yaml").read_text())
-    assert event["replaces_session_uuid"] == sid("a") and event["taken_at"] == "2026-12-08T09:30:00Z"
+    assert event["replaces_session_uuid"] == sid("a") and event["host_uuid"] == HOST and event["taken_at"] == "2026-12-08T09:30:00Z"
     for write in (
         lambda: read_engine_mail(replaced),
         lambda: acknowledge(replaced, ENGINE, PASSED_READY, ACTED_ON, "integrated"),
@@ -158,7 +169,7 @@ def test_two_sessions_taking_the_hold_at_once_get_different_epochs(log_root: Pat
 
     def take(session_id: str) -> None:
         try:
-            results.append(take_hold(log_root, REQUEST, sid(session_id), lambda: NOW, minter(), record_commit).epoch)
+            results.append(take_hold(log_root, REQUEST, sid(session_id), HOST, lambda: NOW, minter(), record_commit).epoch)
         except NotTheHolder as error:
             results.append(str(error))
 
@@ -175,7 +186,7 @@ def test_two_sessions_taking_the_hold_at_once_get_different_epochs(log_root: Pat
 @pytest.mark.parametrize("session_uuid", [" ", "steward-session-a", "0190b8a0-0000-7000-9000-000000000001"])
 def test_only_a_steward_session_uuid_can_take_the_hold(log_root: Path, session_uuid: str) -> None:
     with pytest.raises(InvalidArgument, match="--session-uuid"):
-        take_hold(log_root, REQUEST, session_uuid, lambda: NOW, minter(), record_commit)
+        take_hold(log_root, REQUEST, session_uuid, HOST, lambda: NOW, minter(), record_commit)
     assert COMMITS == []
 
 
@@ -376,6 +387,7 @@ def run(log_root: Path, *argv: str) -> int:
 
 
 def test_the_command_line_sends_only_to_a_catalogued_engine(log_root: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    mint_host_uuid()
     assert run(log_root, "hold") == 0
     assert run(log_root, "send", "software-product", "cancel", "--body", "Stop.") == cli.EXIT_REFUSED
     assert "not in this machine's engine catalog (catalogued: software-design)" in capsys.readouterr().err
@@ -384,7 +396,17 @@ def test_the_command_line_sends_only_to_a_catalogued_engine(log_root: Path, caps
     assert [header["kind"] for header in to_engine(log_root)] == ["cancel"]
 
 
+def test_the_command_line_holds_as_this_machines_host_and_refuses_without_one(log_root: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert run(log_root, "hold") == cli.EXIT_REFUSED
+    assert "mint-host-uuid" in capsys.readouterr().err
+    assert not (log_root / "holders").exists()
+    minted = mint_host_uuid()
+    assert run(log_root, "hold") == 0
+    assert yaml.safe_load((log_root / "holders" / REQUEST / "000001.yaml").read_text())["host_uuid"] == minted
+
+
 def test_the_command_line_refuses_a_session_without_its_uuid(log_root: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    mint_host_uuid()
     argv = ["--request", REQUEST, "--session-uuid", "steward-session-a", "hold"]
     assert cli.main(argv, lambda: NOW, minter(), lambda: log_root, record_commit) == cli.EXIT_REFUSED
     assert "--session-uuid" in capsys.readouterr().err
@@ -392,6 +414,7 @@ def test_the_command_line_refuses_a_session_without_its_uuid(log_root: Path, cap
 
 
 def test_the_command_line_holds_reads_asks_back_and_refuses_a_replaced_session(log_root: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    mint_host_uuid()
     assert run(log_root, "environment") == 0
     assert f"{REQUEST_VARIABLE}={REQUEST}" in capsys.readouterr().out
     assert run(log_root, "hold") == 0
@@ -404,6 +427,6 @@ def test_the_command_line_holds_reads_asks_back_and_refuses_a_replaced_session(l
     capsys.readouterr()
     assert run(log_root, "mail") == 0
     assert "no unread messages" in capsys.readouterr().out
-    take_hold(log_root, REQUEST, sid("steward-session-b"), lambda: NOW, minter(), record_commit)
+    take_hold(log_root, REQUEST, sid("steward-session-b"), HOST, lambda: NOW, minter(), record_commit)
     assert run(log_root, "send", ENGINE, "cancel", "--body", "Stop.") == cli.EXIT_REFUSED
     assert "epoch 2" in capsys.readouterr().err

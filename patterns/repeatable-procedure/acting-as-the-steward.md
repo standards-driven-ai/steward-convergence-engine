@@ -25,7 +25,7 @@ The commands' arguments and output: `pattern:steward-route-commands`, and `guide
 
 ### Bringing the Steward Online (once per machine)
 
-1. **Name the group workspace.** `task route -- workspace set-group <the group workspace's checkout>`, then `task route -- workspace show` to see it resolve. Until it resolves, the steward does not route (`guideline:initialization-and-installs` § Bringing a Steward Online).
+1. **Name the group workspace.** `task config -- machine set-group-workspace <the group workspace's checkout>`, then `task config -- machine show` to see it resolve and the host UUID minted (the kernel's `guideline:configuration` § This Machine's Settings). Until it resolves, the steward does not route (`guideline:initialization-and-installs` § Bringing a Steward Online).
 2. **Catalogue each installed engine**, as the kernel's `guideline:finding-what-other-engines-provide` § Fetching Catalogs describes; `task route -- catalog` then lists every engine with the result kinds it produces.
 3. **Set the first-tier options with the member** (`registry:steward-configuration-options`), including `share_restated_asks`.
 
@@ -36,7 +36,7 @@ The commands' arguments and output: `pattern:steward-route-commands`, and `guide
 3. **Classify** the ask to one result kind. When a second classifier is configured, run it too; when the two disagree, ask the requester a clarifying question about the need, and classify again from the answer, before routing (`guideline:routing` § Checking Routing).
 4. **Record the route.** `task route -- --session-uuid … record --request … --asked … --restated … --result-kind … --engine … --reason …`, with `--second-kind … --second-classifier …` when a second classifier ran and `--confirmed-by … --confirmation …` when the member confirmed the restatement. Exit 3: no catalogued engine produces the kind; the ask is recorded as unproduced, and is brought to the member (`guideline:routing` § Routing Automatically).
 5. **Start the run.** `task messages -- --request … --session-uuid … hold`, `task messages -- --request … --session-uuid … send <engine> ask --ask … --body …`, then `task route -- --session-uuid … start --request … --engine …`, which starts the engine's session and prints the command to attach to it.
-6. **Report** the route to the member as the run starts, with the attach command (`guideline:routing` § Routing Automatically). If the member corrects it, record the correction with `task route -- --session-uuid … correct --request … --decision … --result-kind … --engine … --reason … --corrected-by …`, and route the ask again from step 4.
+6. **Report** the route to the member as the run starts, with the attach command (`guideline:routing` § Routing Automatically). If the member corrects it, record the correction with `task route -- --session-uuid … correct --request … --decision … --result-kind … --engine … --reason … --corrected-by …`, adding `--bound-crossed <bound_slug>` when the route crossed a bound the first engine states (`task route -- catalog` lists them), and route the ask again from step 4.
 
 ## Example
 
@@ -65,6 +65,7 @@ started software-product for request 0193…7d31 (run 0193…1b64); attach: tmux
 The member is told: "Booking a table online went to Software Product as a use case, since it is a new capability not yet specified. To watch it: tmux attach -t software-product-2f6a1c0b7d31." The member answers that the booking flow is already specified and only needs designing, so the session records the correction and routes the ask again from step 4, to `software-design` as a `technical-design`:
 
 ```console
-$ task route -- --session-uuid 6b1e…b4f6 correct --request 0193…7d31 --decision 0193…6a02     --result-kind technical-design --engine software-design --reason "Already specified; it needs a design" --corrected-by 4f1c…0001
+$ task route -- --session-uuid 6b1e…b4f6 correct --request 0193…7d31 --decision 0193…6a02     --result-kind technical-design --engine software-design --reason "Already specified; it needs a design" --corrected-by 4f1c…0001 \
+    --bound-crossed no-system-design
 recorded correction 0193…e5a0 (a misroute)
 ```

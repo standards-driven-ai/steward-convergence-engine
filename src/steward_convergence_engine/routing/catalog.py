@@ -1,16 +1,16 @@
-"""The engines a steward may route to and the result kinds each produces, as this machine's engine catalog holds them.
+"""The engines a steward may route to, the result kinds each produces and the bounds it states, as this machine's engine
+catalog holds them.
 
-Effects: reads the kernel's catalog cache (`engine-catalog`); every fact is the engine's own manifest, copied by the
-kernel. An engine reaches the cache through `engine-catalog read-engine` or `engine-catalog fetch`.
+Effects: reads the kernel's catalog cache (`engine-catalog`) through its public readers; every fact is the engine's own
+manifest, copied by the kernel. An engine reaches the cache through `engine-catalog read-engine` or `engine-catalog fetch`.
 """
 
 import sqlite3
 from dataclasses import dataclass
 
 from convergence_engine_kernel.discovery import cache
+from convergence_engine_kernel.engine_bounds import Bound
 from convergence_engine_kernel.errors import InvalidArgument
-
-RESULT_KIND = "result-kind"
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,17 +20,20 @@ class RoutableEngine:
     repository: str  # a local checkout's path or a git URL, as the catalog names it
     commit: str
     produced_result_kinds: tuple[str, ...]
+    bounds: tuple[Bound, ...]  # what the engine will not do; a misroute may name the bound it crossed
 
 
 def routable_engines(conn: sqlite3.Connection) -> list[RoutableEngine]:
-    """Every catalogued engine, each from its newest source, with the result kinds its manifest lists."""
-    kinds: dict[str, list[str]] = {}
-    for hit in cache.find(conn, []):
-        if hit.provided_kind == RESULT_KIND and isinstance(hit.provider, cache.CachedEngine):
-            kinds.setdefault(hit.provider.engine_uuid, []).append(hit.name)
+    """Every catalogued engine, each from its newest source, with the result kinds and bounds its manifest states."""
+    scopes = {scope.engine_uuid: scope for scope in cache.latest_engine_scopes(conn)}
     return [
         RoutableEngine(
-            engine.engine_slug, engine.engine_name, engine.repository, engine.commit, tuple(sorted(kinds.get(engine.engine_uuid, [])))
+            engine.engine_slug,
+            engine.engine_name,
+            engine.repository,
+            engine.commit,
+            scopes[engine.engine_uuid].produced_result_kinds,
+            scopes[engine.engine_uuid].bounds,
         )
         for engine in cache.latest_engines(conn)
     ]

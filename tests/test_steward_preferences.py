@@ -1,13 +1,18 @@
 """The steward's options read through the kernel's group configuration reader."""
 
+import os
+import subprocess
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.grants.workspaces import WORKSPACE_DIRECTORY_VARIABLE, register_workspace
 from convergence_engine_kernel.group_configuration.options import GROUP_CONFIGURATION_FILE
 from convergence_engine_kernel.group_configuration.settings import GroupConfiguration
+from convergence_engine_kernel.machine_settings import set_group_workspace
 
 from steward_convergence_engine.configuration.preferences import (
     REVIEW_CHANGES_AND_ASSUMPTIONS,
@@ -20,6 +25,32 @@ from steward_convergence_engine.configuration.preferences import (
 
 STEWARD_ROOT = Path(__file__).resolve().parents[1]
 MEMBER = "4f1c2a9e-0000-4000-8000-000000000001"
+WORKSPACE = "4f1c2a9e-0000-4000-8000-00000000beef"
+
+
+@pytest.fixture(autouse=True)
+def machine_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """This machine's workspace directory and kernel machine settings, kept inside the test; git as outside any hook."""
+    for name in [name for name in os.environ if name.startswith("GIT_")]:
+        monkeypatch.delenv(name)
+    for role in ("AUTHOR", "COMMITTER"):
+        monkeypatch.setenv(f"GIT_{role}_NAME", "test")
+        monkeypatch.setenv(f"GIT_{role}_EMAIL", "test@example.org")
+    directory = tmp_path / "configuration" / "workspaces.yaml"
+    monkeypatch.setenv(WORKSPACE_DIRECTORY_VARIABLE, str(directory))
+    return directory
+
+
+def group_workspace_with(tmp_path: Path, group_configuration: Mapping[str, Any]) -> Path:
+    """A group workspace checkout whose default branch holds its identity and the group configuration."""
+    root = tmp_path / "group-workspace"
+    root.mkdir()
+    identity = {"workspace_uuid": WORKSPACE, "workspace_slug": "group-workspace", "workspace_name": "A group workspace"}
+    (root / "workspace.yaml").write_text(yaml.safe_dump(identity, sort_keys=False), encoding="utf-8")
+    (root / GROUP_CONFIGURATION_FILE).write_text(yaml.safe_dump(dict(group_configuration)), encoding="utf-8")
+    for arguments in (("init", "-q", "-b", "main"), ("add", "."), ("commit", "-q", "-m", "group")):
+        subprocess.run(["git", "-C", str(root), *arguments], check=True, capture_output=True)
+    return root
 
 
 def configuration(files: Mapping[str, Mapping[str, Any]]) -> GroupConfiguration:
@@ -70,6 +101,21 @@ def test_a_value_outside_the_registry_is_refused() -> None:
     files = {GROUP_CONFIGURATION_FILE: {"engines": {"steward": {"set_at_initialization": {"review_changes_and_assumptions": "sometimes"}}}}}
     with pytest.raises(MalformedRecord):
         configuration(files)
+
+
+def test_from_the_steward_checkout_the_preferences_are_read_from_this_machines_group_workspace(tmp_path: Path) -> None:
+    steward = {"set_at_initialization": {"review_changes_and_assumptions": False, "share_restated_asks": True}}
+    root = group_workspace_with(tmp_path, {"engines": {"steward": steward}})
+    register_workspace(WORKSPACE, root)
+    set_group_workspace(WORKSPACE)
+    preferences = read_steward_preferences(STEWARD_ROOT)
+    assert (preferences.review_changes_and_assumptions, preferences.share_restated_asks, preferences.unresolved) == (False, True, None)
+
+
+def test_a_machine_naming_no_group_workspace_gives_the_defaults_and_the_command_to_run() -> None:
+    preferences = read_steward_preferences(STEWARD_ROOT)
+    assert (preferences.review_changes_and_assumptions, preferences.share_restated_asks) == (True, False)
+    assert preferences.unresolved is not None and "engine-config machine set-group-workspace" in preferences.unresolved
 
 
 def test_an_unreadable_group_workspace_falls_back_to_the_defaults_and_says_why(tmp_path: Path) -> None:

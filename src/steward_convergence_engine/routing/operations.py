@@ -13,7 +13,7 @@ from convergence_engine_kernel.errors import InvalidArgument
 
 from steward_convergence_engine.identifiers import require_identifier, require_member_uuid, require_session_uuid
 from steward_convergence_engine.record_commits import CommitRecords
-from steward_convergence_engine.routing.catalog import RoutableEngine, engines_producing
+from steward_convergence_engine.routing.catalog import RoutableEngine, engines_producing, require_catalogued
 from steward_convergence_engine.routing.request_log import (
     REQUEST_OPENED,
     ROUTING_CORRECTION,
@@ -32,6 +32,7 @@ class NoEngineProducesKind(InvalidArgument):
 class RoutingLog:
     log_root: Path  # the request log in the group workspace
     session_uuid: str  # the steward session writing, as steward-route open minted it
+    host_uuid: str  # the machine writing: the kernel's machine setting
     now: Callable[[], datetime.datetime]
     mint: Callable[[], str]  # a time-ordered UUID
     commit: CommitRecords  # commits each event as it is written
@@ -58,8 +59,9 @@ def require_steward_session(log: RoutingLog) -> None:
 
 
 def write_event(log: RoutingLog, request: str, fields: dict[str, Any]) -> str:
-    """Write one event, stamped with the session and the time, and commit it. Returns its event UUID."""
-    event = {"event_uuid": log.mint(), **fields, "session_uuid": log.session_uuid, "occurred_at": _utc(log.now())}
+    """Write one event, stamped with the session, the host and the time, and commit it. Returns its event UUID."""
+    stamp = {"session_uuid": log.session_uuid, "host_uuid": log.host_uuid, "occurred_at": _utc(log.now())}
+    event = {"event_uuid": log.mint(), **fields, **stamp}
     path = add_event(log.log_root, request, event)
     log.commit([path], f"Request log: {event['event_kind']} for request {request}")
     return str(event["event_uuid"])
@@ -190,6 +192,16 @@ class RoutingCorrection:
     engine: str
     reason: str
     corrected_by_member_uuid: str
+    bound_crossed: str | None  # the slug of a bound of the engine first routed to, which the route crossed
+
+
+def _bound_of(engines: list[RoutableEngine], engine: str, bound_slug: str) -> str:
+    """The bound slug, when the catalogued engine states it; refused, naming the bounds it does state, otherwise."""
+    found = require_catalogued(engines, engine)
+    stated = [bound.bound_slug for bound in found.bounds]
+    if bound_slug not in stated:
+        raise InvalidArgument(f"`{engine}` states no bound `{bound_slug}` (its bounds: {', '.join(stated) or 'none'})")
+    return bound_slug
 
 
 def correct_routing(log: RoutingLog, engines: list[RoutableEngine], correction: RoutingCorrection) -> str:
@@ -213,4 +225,6 @@ def correct_routing(log: RoutingLog, engines: list[RoutableEngine], correction: 
         "reason": _text("--reason", correction.reason),
         "corrected_by_member_uuid": require_member_uuid("--corrected-by", correction.corrected_by_member_uuid),
     }
+    if correction.bound_crossed is not None:
+        fields["bound_crossed"] = _bound_of(engines, corrected["engine"], correction.bound_crossed)
     return write_event(log, correction.request, fields)

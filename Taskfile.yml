@@ -40,8 +40,13 @@ tasks:
     cmds:
       - uv run --frozen steward-messages {{.CLI_ARGS}}
 
+  config:
+    desc: "The group's configuration and this machine's settings, from the kernel (task config -- get|list|machine set-group-workspace|machine show …; task config -- --help)"
+    cmds:
+      - uv run --frozen engine-config {{.CLI_ARGS}}
+
   route:
-    desc: "Route asks: the catalog, and requests, routing decisions and corrections in the request log (task route -- workspace|catalog|open|record|correct|start …; task route -- --help)"
+    desc: "Route asks: the catalog, requests, routing decisions and corrections in the request log, and engine sessions (task route -- catalog|open|record|correct|start|sessions|stop …; task route -- --help)"
     cmds:
       - uv run --frozen steward-route {{.CLI_ARGS}}
 

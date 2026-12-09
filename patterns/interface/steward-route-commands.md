@@ -32,24 +32,22 @@ The command a steward session calls to route: `steward-route` (`task route -- โ€
 
 | Command | Arguments | Does | Prints |
 | --- | --- | --- | --- |
-| `workspace set-group` | the group workspace's checkout, or its `workspace_uuid` when the machine's workspace directory lists it | Lists a checkout in the machine's workspace directory when it is not there; names the workspace in the steward's machine setting (`steward.yaml`, beside that directory). Refuses a workspace that is, or holds, the steward's own repository | what it listed and named, then as `workspace show` |
-| `workspace show` | none | Reads the machine setting | the workspace's UUID, the setting that named it, its checkout and its request log |
-| `catalog` | none | Reads the catalog | each engine's slug, the result kinds it produces, its repository and commit |
+| `catalog` | none | Reads the catalog | each engine's slug, the result kinds it produces, its repository and commit, then each bound it states: what it will not do, with the bound's slug |
 | `open` | `--summary` (one line), `--participant` (a `member_uuid`; repeated), `--conversation` | Writes and commits `request-opened` | the request's identifier, and the session's UUID to pass to later commands |
 | `record` | `--request`, `--ask` (when routed before), `--asked`, `--restated`, `--result-kind`, `--engine` (left out when no engine produces the kind), `--reason`; optionally `--confirmed-by` with `--confirmation`, and `--second-kind` with `--second-classifier`, each pair together | Writes and commits `routing-decision`; when no catalogued engine produces the kind, writes and commits `unproduced-kind` instead and exits 3 | the ask, the kind, the engine, the engines producing the kind and the decision's `event_uuid`, with the reminder to report the route |
-| `correct` | `--request`, `--decision` (the `event_uuid` corrected), `--result-kind`, `--engine`, `--reason`, `--corrected-by` (a `member_uuid`) | Writes and commits `routing-correction` | the correction's `event_uuid` |
+| `correct` | `--request`, `--decision` (the `event_uuid` corrected), `--result-kind`, `--engine`, `--reason`, `--corrected-by` (a `member_uuid`); optionally `--bound-crossed` (the slug of a bound the engine first routed to states, which the route crossed) | Writes and commits `routing-correction` | the correction's `event_uuid` |
 | `start` | `--request`, `--engine` (a catalogued engine with a local checkout), `--harness` (`claude-code`, the default, or `opencode`) | Starts the engine's session detached in tmux, in its checkout, with the request's queue in its environment (`steward-messages environment`), in auto mode; then writes and commits `run-started` | the run's `event_uuid` and the command that attaches to the session |
 | `sessions` | `--request` | Asks the session host which of the request's engine sessions it is running | each engine, its session's name, whether a person is attached, and the command that attaches to it |
 | `stop` | `--request`, `--engine` (one with a run for the request), `--reason` | Stops the engine's session; then writes and commits `run-stopped` | the event's `event_uuid` |
 
-`workspace set-group` and `workspace show` stand until the kernel names the group workspace in its own machine setting; they then pass through to the kernel's command.
+The group workspace a command records in is the one this machine's kernel settings name, set with `task config -- machine set-group-workspace <checkout or workspace_uuid>` and shown with `task config -- machine show` (the kernel's `guideline:configuration` ยง This Machine's Settings). A workspace that is, or holds, the steward's own repository is refused.
 
 ### Exit Codes
 
 | Code | Means |
 | --- | --- |
 | 0 | Done |
-| 2 | Refused: an argument, the request log, an event that cannot be committed, a command the session host refused, or a group workspace that is not named or not found. The message says which |
+| 2 | Refused: an argument, the request log, an event that cannot be committed, a command the session host refused, a group workspace or host UUID this machine's settings do not give, or a group workspace inside the steward's repository. The message says which, and for a missing setting the command to run |
 | 3 | No catalogued engine produces the result kind: the ask was recorded as `unproduced-kind` and goes to the member |
 
 ## Example

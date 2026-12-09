@@ -31,9 +31,10 @@ Every event carries these fields, in this order around the fields of its kind.
 | `request` | The request's identifier: a version 7 UUID, minted by `open` |
 | (the fields of its kind) | § Fields by Kind |
 | `session_uuid` | The steward session that wrote it: the version 4 UUID `steward-route open` minted and printed for that session |
+| `host_uuid` | The machine that wrote it: the host UUID in this machine's kernel settings (the kernel's `guideline:configuration` § This Machine's Settings) |
 | `occurred_at` | When it was written, in UTC (`2026-12-09T08:00:00Z`) |
 
-An event never holds a path, a process or terminal identifier, or a harness's own session identifier: those are true only of one machine (`guideline:reception-and-the-request-log` § The Request Log). The host that wrote it is not yet named, since no host identifier exists (`backlog:a-host-identifier-for-request-log-events`).
+An event never holds a path, a process or terminal identifier, or a harness's own session identifier: those are true only of one machine (`guideline:reception-and-the-request-log` § The Request Log).
 
 ### Fields by Kind
 
@@ -42,7 +43,7 @@ An event never holds a path, a process or terminal identifier, or a harness's ow
 | `request-opened` | `intent_summary` (one line); `participant_member_uuids` (each a version 4 `member_uuid`); `conversation` (where it is happening) |
 | `routing-decision` | § A Classified Ask, then `engine` (the slug chosen) and `engines_producing_kind` (every catalogued engine producing the kind when it was routed) |
 | `unproduced-kind` | § A Classified Ask, and nothing more: no engine produced the kind, so the ask went to the member |
-| `routing-correction` | `ask`; `corrects_event_uuid` (the `routing-decision` corrected); `was` and `corrected_to`, each `{result_kind, engine}`; `reason`; `corrected_by_member_uuid` |
+| `routing-correction` | `ask`; `corrects_event_uuid` (the `routing-decision` corrected); `was` and `corrected_to`, each `{result_kind, engine}`; `reason`; `corrected_by_member_uuid`; `bound_crossed`, only when the correction names one: the slug of a bound the `was` engine states |
 | `run-started` | `engine`; `harness` (`claude-code` or `opencode`); `harness_command` (the command and flags, as a list); `session_host` (`tmux`) |
 | `run-stopped` | `engine`; `reason`; `session_host` |
 
@@ -78,9 +79,10 @@ engine: software-product
 engines_producing_kind:
 - software-product
 session_uuid: 6b1e0f4c-2d8a-4f53-9c71-e3a85d20b4f6
+host_uuid: 9d27c6b0-4e1a-4c83-a5f2-7b0e3d91c468
 occurred_at: '2026-12-09T08:00:00Z'
 ```
 
 ## Conformance Question
 
-> Does the event carry `event_uuid`, `event_kind`, `request`, `session_uuid` and `occurred_at`, every field § Fields by Kind gives its kind other than those marked "only when", and no path or harness session identifier?
+> Does the event carry `event_uuid`, `event_kind`, `request`, `session_uuid`, `host_uuid` and `occurred_at`, every field § Fields by Kind gives its kind other than those marked "only when", and no path or harness session identifier?

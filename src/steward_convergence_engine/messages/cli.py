@@ -13,6 +13,7 @@ from pathlib import Path
 from convergence_engine_kernel.discovery import cache
 from convergence_engine_kernel.errors import KernelError
 from convergence_engine_kernel.identity import mint_time_ordered_uuid
+from convergence_engine_kernel.machine_settings import host_uuid
 from convergence_engine_kernel.messages.operations import ACTED_ON, DEFERRED
 
 from steward_convergence_engine.messages.holders import take_hold
@@ -76,7 +77,7 @@ def main(
             for name, value in engine_session_environment(session).items():
                 print(f"{name}={shlex.quote(value)}")
         elif arguments.command == "hold":
-            held = take_hold(session.log_root, session.request, session.session_uuid, now, mint, commit)
+            held = take_hold(session.log_root, session.request, session.session_uuid, host_uuid(), now, mint, commit)
             print(f"holds request {session.request} at epoch {held.epoch}")
         elif arguments.command == "mail":
             mail = read_engine_mail(session)

@@ -4,7 +4,7 @@ The steward session decides how each ask is routed; this tool lists the engines 
 requests, records each routing decision, each ask no engine produces and each correction, and starts, lists and stops
 the engines' sessions. The command contract: `pattern:steward-route-commands`.
 
-Exit codes: 0 done; 2 refused (an argument, the log, or a group workspace that is not named); 3 no catalogued engine
+Exit codes: 0 done; 2 refused (an argument, the log, or a group workspace this machine does not name or find); 3 no catalogued engine
 produces the result kind: the ask was recorded as unproduced and goes to the member.
 """
 
@@ -17,6 +17,7 @@ from pathlib import Path
 from convergence_engine_kernel.discovery import cache
 from convergence_engine_kernel.errors import KernelError
 from convergence_engine_kernel.identity import mint_standing_uuid, mint_time_ordered_uuid
+from convergence_engine_kernel.machine_settings import host_uuid
 
 from steward_convergence_engine.record_commits import CommitRecords, commit_records
 from steward_convergence_engine.routing.catalog import routable_engines
@@ -28,15 +29,7 @@ from steward_convergence_engine.routing.engine_sessions import (
     start_engine_session,
     stop_engine_session,
 )
-from steward_convergence_engine.routing.group_workspace import (
-    REQUEST_LOG_DIRECTORY,
-    group_workspace_root,
-    named_group_workspace,
-    register_workspace,
-    request_log_root,
-    set_group_workspace,
-    workspace_uuid_at,
-)
+from steward_convergence_engine.routing.group_workspace import request_log_root
 from steward_convergence_engine.routing.operations import (
     Confirmation,
     NoEngineProducesKind,
@@ -62,15 +55,6 @@ def _parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
 
     commands.add_parser("catalog", help="every catalogued engine and the result kinds it produces")
-
-    # TODO(kernel-pin): once the kernel names the group workspace in its own machine setting, these pass through to its command.
-    workspace = commands.add_parser("workspace", help="the group workspace this machine's steward records in")
-    workspace_commands = workspace.add_subparsers(dest="workspace_command", required=True)
-    workspace_commands.add_parser("show", help="the group workspace named, where it was named, and its request log")
-    set_group = workspace_commands.add_parser(
-        "set-group", help="name the group workspace in this machine's steward setting; a checkout is also listed in the machine directory"
-    )
-    set_group.add_argument("workspace", help="the group workspace's checkout, or its workspace_uuid when the machine directory lists it")
 
     opened = commands.add_parser(
         "open", help="open a request in the group workspace's request log; prints its identifier and the session's UUID"
@@ -99,6 +83,9 @@ def _parser() -> argparse.ArgumentParser:
     correct.add_argument("--engine", required=True, help="the engine it is corrected to")
     correct.add_argument("--reason", required=True)
     correct.add_argument("--corrected-by", required=True, help="the member_uuid of the member who corrected it")
+    correct.add_argument(
+        "--bound-crossed", default=None, help="the bound_slug of the bound of the engine first routed to that the route crossed"
+    )
 
     start = commands.add_parser("start", help="start the engine's session for the request in the session host; prints how to attach")
     start.add_argument("--request", required=True)
@@ -115,29 +102,6 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _show_group_workspace() -> None:
-    named = named_group_workspace()
-    print(f"group workspace {named.workspace_uuid} (named in {named.named_by})")
-    root = group_workspace_root(named.workspace_uuid)
-    print(f"  checkout: {root}")
-    print(f"  request log: {root / REQUEST_LOG_DIRECTORY}")
-
-
-def _workspace(arguments: argparse.Namespace) -> int:
-    if arguments.workspace_command == "set-group":
-        target = Path(arguments.workspace).expanduser()
-        if target.is_dir():
-            checkout = target.resolve()
-            workspace_uuid = workspace_uuid_at(checkout)
-            if register_workspace(workspace_uuid, checkout):
-                print(f"listed workspace {workspace_uuid} at {checkout} in this machine's workspace directory")
-        else:
-            workspace_uuid = arguments.workspace
-        print(f"named the group workspace in {set_group_workspace(workspace_uuid)}")
-    _show_group_workspace()
-    return 0
-
-
 def main(
     argv: list[str] | None = None,
     now: Callable[[], datetime.datetime] = lambda: datetime.datetime.now(datetime.UTC),
@@ -148,8 +112,6 @@ def main(
 ) -> int:
     arguments = _parser().parse_args(argv)
     try:
-        if arguments.command == "workspace":
-            return _workspace(arguments)
         if arguments.command == "sessions":
             hosted = list_engine_sessions(arguments.request, run_command)
             if not hosted:
@@ -166,6 +128,8 @@ def main(
             for engine in engines:
                 kinds = ", ".join(engine.produced_result_kinds) or "(none)"
                 print(f"{engine.engine_slug}: {kinds}  [{engine.repository} at {engine.commit[:12]}]")
+                for bound in engine.bounds:
+                    print(f"  will not: {bound.statement} ({bound.bound_slug})")
             return 0
         if arguments.command == "record":
             for paired in (("second_kind", "second_classifier"), ("confirmed_by", "confirmation")):
@@ -174,7 +138,7 @@ def main(
                     print(f"steward-route: give {flags} together", file=sys.stderr)
                     return EXIT_REFUSED
         session_uuid = arguments.session_uuid or (mint_session() if arguments.command == "open" else "")
-        log = RoutingLog(request_log_root(), session_uuid, now, mint, commit)
+        log = RoutingLog(request_log_root(), session_uuid, host_uuid(), now, mint, commit)
         if arguments.command == "open":
             request = open_request(log, arguments.summary, arguments.participant, arguments.conversation)
             print(
@@ -202,7 +166,13 @@ def main(
             )
         elif arguments.command == "correct":
             correction = RoutingCorrection(
-                arguments.request, arguments.decision, arguments.result_kind, arguments.engine, arguments.reason, arguments.corrected_by
+                arguments.request,
+                arguments.decision,
+                arguments.result_kind,
+                arguments.engine,
+                arguments.reason,
+                arguments.corrected_by,
+                arguments.bound_crossed,
             )
             print(f"recorded correction {correct_routing(log, engines, correction)} (a misroute)")
         elif arguments.command == "stop":
