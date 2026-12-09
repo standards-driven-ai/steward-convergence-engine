@@ -37,6 +37,8 @@ The wait is what this Decision removes. A route that is wrong is visible in the 
 
 ### An option, off by default, that never holds routing (chosen)
 
+The member chooses at initialization whether the steward shares each ask's restatement with them, in their own words, as it routes the ask. It is off unless they turn it on. Shared or not, the steward routes without waiting for a reply, and records a confirmation when one is given.
+
 **Advantages**
 
 - Routing never waits; the route report and the member's correction keep a wrong reading from running long unseen.
@@ -47,6 +49,8 @@ The wait is what this Decision removes. A route that is wrong is visible in the 
 - A misreading of the ask is caught only after its run has started.
 
 ### An option, on by default, that holds work until the member confirms (the revised rule)
+
+The steward states each ask back to the member and waits for the member to confirm the restatement before routing it, unless the member turns the option off.
 
 **Advantages**
 
