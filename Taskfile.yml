@@ -1,0 +1,81 @@
+version: "3"
+
+env:
+  # uv's cache, git clones included, stays inside the repository (pyproject.toml, [tool.uv] cache-dir).
+  UV_CACHE_DIR: "{{.ROOT_DIR}}/.uv-cache"
+
+tasks:
+  install:
+    desc: Install the environment (the kernel at its pinned commit), the pre-commit hook, and what the harness running it needs
+    cmds:
+      - uv sync --frozen
+      - git config core.hooksPath .githooks
+      - uv run --frozen engine-harness install
+
+  lint:
+    desc: Lint this engine's records (blocking findings fail; warnings are reported)
+    cmds:
+      - uv run --frozen engine-lint .
+
+  lint-strict:
+    desc: Lint, treating warnings as failures
+    cmds:
+      - uv run --frozen engine-lint . --strict
+
+  check:
+    desc: Lint and format-check the Python with ruff and type-check it with mypy (strict) and ty
+    cmds:
+      - uv run --frozen ruff check .
+      - uv run --frozen ruff format --check .
+      - uv run --frozen mypy src/ tests/
+      - uv run --frozen ty check
+
+  test:
+    desc: Run the tests
+    cmds:
+      - uv run --frozen pytest
+
+  messages:
+    desc: "The steward's side of a request's message queue (task messages -- --log-root … --request … --session-id … hold|mail|ack|defer|send|ask-back|environment)"
+    cmds:
+      - uv run --frozen steward-messages {{.CLI_ARGS}}
+
+  pre-commit:
+    desc: Everything the pre-commit hook runs
+    cmds:
+      - .githooks/pre-commit
+
+  record:
+    desc: "Create a record with a minted UUID (task record -- new decision --slug … --title …; task record -- --help)"
+    cmds:
+      - uv run --frozen engine-record {{.CLI_ARGS}}
+
+  migrate:
+    desc: "Bring machine-read files to the pinned kernel's shapes (task migrate -- --check to only report)"
+    cmds:
+      - uv run --frozen engine-migrate {{.CLI_ARGS}}
+
+  procedure:
+    desc: "Run a procedure (task procedure -- start|record|open …; task procedure -- --help)"
+    cmds:
+      - uv run --frozen engine-procedure {{.CLI_ARGS}}
+
+  versions:
+    desc: "A record's versions, worked out from history (task versions -- prepare|refresh|number|list|stale|read-at|at-date|agreement|check-changes …)"
+    cmds:
+      - uv run --frozen engine-versions {{.CLI_ARGS}}
+
+  signal:
+    desc: "Messages to and from the steward (task signal -- send|answer|inbox|ack|defer|wait …; task signal -- --help)"
+    cmds:
+      - uv run --frozen engine-signal {{.CLI_ARGS}}
+
+  harness:
+    desc: "Install what a harness needs here (task harness -- install [--harness claude-code|opencode]; task harness -- --help)"
+    cmds:
+      - uv run --frozen engine-harness {{.CLI_ARGS}}
+
+  stop-guard:
+    desc: "What a session still owes, and whether it may stop (task stop-guard -- check|decide --session-id …; task stop-guard -- --help)"
+    cmds:
+      - uv run --frozen engine-stop-guard {{.CLI_ARGS}}

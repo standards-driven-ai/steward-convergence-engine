@@ -1,0 +1,335 @@
+"""The steward's side of the message queue: the engine session's environment, holding a request and its epoch, reading
+and acknowledging engines' messages written by the kernel's engine-signal, sending with the epoch, and asking back a
+message that failed the framing check instead of routing it."""
+
+import datetime
+import shutil
+import threading
+from collections.abc import Callable, Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+from convergence_engine_kernel.errors import InvalidArgument
+from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter
+from convergence_engine_kernel.messages.compose import (
+    TO_ENGINE,
+    TO_STEWARD,
+    EngineMessageHeader,
+    FramingAnswer,
+    MessageDraft,
+    engine_message_text,
+    read_message,
+)
+from convergence_engine_kernel.messages.kinds import ENGINE as ENGINE_SENDER
+from convergence_engine_kernel.messages.kinds import STEWARD as STEWARD_SENDER
+from convergence_engine_kernel.messages.kinds import message_kinds
+from convergence_engine_kernel.messages.operations import ACTED_ON, DEFERRED, QUEUE_VARIABLE, REJECTED, REQUEST_VARIABLE
+from convergence_engine_kernel.messages.transport import AlreadyAcknowledged, DirectoryQueue, StreamAddress
+
+from steward_convergence_engine.messages import cli
+from steward_convergence_engine.messages.holders import NotTheHolder, current_holder, require_holder, take_hold
+from steward_convergence_engine.messages.steward_mail import (
+    QUEUE,
+    StewardSession,
+    acknowledge,
+    ask_back,
+    engine_session_environment,
+    engines_with_streams,
+    kinds_sent_by,
+    read_engine_mail,
+    send_to_engine,
+)
+
+REQUEST = "0190b8a0-0000-7000-8000-000000000001"
+ENGINE = "software-design"
+FAILED_NEED = "01a2546f-53ab-70ce-85a8-edb104a23873"  # written by engine-signal after two failed revisions
+PASSED_READY = "01a2546f-56c2-7230-8fc5-40d77f4c376d"  # written by engine-signal, passed
+FIXTURE_QUEUE = Path(__file__).parent / "fixtures" / "engine-signal-queue"
+NOW = datetime.datetime(2026, 12, 8, 9, 30, tzinfo=datetime.UTC)
+
+
+def minter() -> Callable[[], str]:
+    counter: Iterator[int] = iter(range(1, 10_000))
+    return lambda: f"0190b8a0-0000-7000-9000-{next(counter):012d}"
+
+
+@pytest.fixture
+def log_root(tmp_path: Path) -> Path:
+    shutil.copytree(FIXTURE_QUEUE, tmp_path / QUEUE)
+    return tmp_path
+
+
+def session(log_root: Path, session_id: str = "steward-session-a") -> StewardSession:
+    return StewardSession(log_root, REQUEST, session_id, lambda: NOW, minter())
+
+
+def holding(log_root: Path, session_id: str = "steward-session-a") -> StewardSession:
+    take_hold(log_root, REQUEST, session_id, lambda: NOW, minter())
+    return session(log_root, session_id)
+
+
+def header(text: str) -> dict[str, Any]:
+    split = split_front_matter(text)
+    assert split.front_matter_text is not None
+    fields = parse_front_matter(split.front_matter_text).fields
+    assert fields is not None
+    return fields
+
+
+def to_engine(log_root: Path) -> list[dict[str, Any]]:
+    return [header(stored.text) for stored in DirectoryQueue(log_root / QUEUE).messages(StreamAddress(REQUEST, ENGINE, TO_ENGINE))]
+
+
+def acknowledgement(log_root: Path, message_uuid: str) -> dict[str, Any]:
+    path = log_root / QUEUE / REQUEST / ENGINE / TO_STEWARD / "acknowledgements" / f"{message_uuid}.yaml"
+    loaded: dict[str, Any] = yaml.safe_load(path.read_text(encoding="utf-8"))
+    return loaded
+
+
+# The environment an engine session starts with
+
+
+def test_an_engine_session_is_given_the_queue_and_the_request(log_root: Path) -> None:
+    environment = engine_session_environment(session(log_root))
+    assert environment == {QUEUE_VARIABLE: (log_root / QUEUE).resolve().as_uri(), REQUEST_VARIABLE: REQUEST}
+
+
+def test_a_request_that_is_not_an_identifier_gets_no_environment(log_root: Path) -> None:
+    with pytest.raises(InvalidArgument):
+        engine_session_environment(StewardSession(log_root, "../x", "s", lambda: NOW, minter()))
+
+
+# Holding a request
+
+
+def test_the_first_hold_is_epoch_one_and_holding_again_keeps_it(log_root: Path) -> None:
+    assert take_hold(log_root, REQUEST, "a", lambda: NOW, minter()).epoch == 1
+    assert take_hold(log_root, REQUEST, "a", lambda: NOW, minter()).epoch == 1
+    assert current_holder(log_root, REQUEST) is not None
+
+
+def test_a_new_holder_raises_the_epoch_and_the_replaced_session_writes_nothing(log_root: Path) -> None:
+    replaced = holding(log_root, "a")
+    take_hold(log_root, REQUEST, "b", lambda: NOW, minter())
+    assert require_holder(log_root, REQUEST, "b").epoch == 2
+    event = yaml.safe_load((log_root / "holders" / REQUEST / "000002.yaml").read_text())
+    assert event["replaces_session_id"] == "a" and event["taken_at"] == "2026-12-08T09:30:00Z"
+    for write in (
+        lambda: read_engine_mail(replaced),
+        lambda: acknowledge(replaced, ENGINE, PASSED_READY, ACTED_ON, "integrated"),
+        lambda: send_to_engine(replaced, ENGINE, "cancel", "Stop."),
+        lambda: ask_back(replaced, ENGINE, FAILED_NEED, "Which page?"),
+    ):
+        with pytest.raises(NotTheHolder, match="epoch 2"):
+            write()
+    assert to_engine(log_root) == []
+
+
+def test_with_no_holder_nothing_is_written(log_root: Path) -> None:
+    with pytest.raises(NotTheHolder, match="take the hold"):
+        send_to_engine(session(log_root), ENGINE, "cancel", "Stop.")
+
+
+def test_two_sessions_taking_the_hold_at_once_get_different_epochs(log_root: Path) -> None:
+    holding(log_root, "first")
+    results: list[int | str] = []
+
+    def take(session_id: str) -> None:
+        try:
+            results.append(take_hold(log_root, REQUEST, session_id, lambda: NOW, minter()).epoch)
+        except NotTheHolder as error:
+            results.append(str(error))
+
+    threads = [threading.Thread(target=take, args=(f"s{number}",)) for number in range(6)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    epochs = [result for result in results if isinstance(result, int)]
+    assert len(epochs) == len(set(epochs))
+    assert len(list((log_root / "holders" / REQUEST).iterdir())) == 1 + len(epochs)
+
+
+def test_a_blank_session_cannot_take_the_hold(log_root: Path) -> None:
+    with pytest.raises(InvalidArgument, match="--session-id"):
+        take_hold(log_root, REQUEST, " ", lambda: NOW, minter())
+
+
+# Reading engine-signal's messages
+
+
+def test_a_passed_message_is_routable_and_a_failed_one_is_asked_back(log_root: Path) -> None:
+    mail = read_engine_mail(holding(log_root))
+    assert [message.stored.message_uuid for message in mail.routable] == [PASSED_READY]
+    assert [message.stored.message_uuid for message in mail.ask_back] == [FAILED_NEED]
+    assert mail.rejected == [] and mail.gaps == {}
+    assert mail.routable[0].header["kind"] == "ready" and mail.routable[0].body == "Ready on design/logo."
+
+
+def test_an_acknowledged_message_is_not_offered_again_or_acknowledged_twice(log_root: Path) -> None:
+    steward = holding(log_root)
+    acknowledge(steward, ENGINE, PASSED_READY, ACTED_ON, "integrated design/logo")
+    assert read_engine_mail(steward).routable == []
+    assert acknowledgement(log_root, PASSED_READY)["outcome"] == ACTED_ON
+    with pytest.raises(AlreadyAcknowledged):
+        acknowledge(steward, ENGINE, PASSED_READY, DEFERRED, "later")
+
+
+def test_acknowledging_needs_a_note_and_a_message_that_exists(log_root: Path) -> None:
+    steward = holding(log_root)
+    with pytest.raises(InvalidArgument, match="--reason"):
+        acknowledge(steward, ENGINE, PASSED_READY, DEFERRED, " ")
+    with pytest.raises(InvalidArgument, match="sent no message"):
+        acknowledge(steward, ENGINE, "0190b8a0-0000-7000-9000-000000000999", ACTED_ON, "done")
+
+
+def write_engine_message(log_root: Path, sequence: int, message_uuid: str, text: str) -> None:
+    directory = log_root / QUEUE / REQUEST / ENGINE / TO_STEWARD / "messages"
+    (directory / f"{sequence:06d}-{message_uuid}.md").write_text(text, encoding="utf-8")
+
+
+def engine_text(sequence: int, message_uuid: str, **changes: object) -> str:
+    fields: dict[str, object] = {
+        "message_uuid": message_uuid,
+        "request": REQUEST,
+        "engine": ENGINE,
+        "direction": TO_STEWARD,
+        "sequence": sequence,
+        "kind": "blocked",
+        "framing_check": "passed",
+    } | changes
+    return f"---\n{yaml.safe_dump(fields)}---\n\nBlocked on the palette.\n"
+
+
+def test_unreadable_mail_is_rejected_where_the_engine_sees_it(log_root: Path) -> None:
+    for sequence, number, changes in ((3, 1, {"kind": "cancel"}), (4, 2, {"engine": "other"}), (5, 3, {"framing_check": None})):
+        uuid = f"0190b8a0-0000-7000-a000-{number:012d}"
+        write_engine_message(log_root, sequence, uuid, engine_text(sequence, uuid, **changes))
+    write_engine_message(log_root, 6, "0190b8a0-0000-7000-a000-000000000004", "no header\n")
+    mail = read_engine_mail(holding(log_root))
+    reasons = {uuid: why for _, uuid, why in mail.rejected}
+    assert "not a kind an engine sends" in reasons["0190b8a0-0000-7000-a000-000000000001"]
+    assert "engine" in reasons["0190b8a0-0000-7000-a000-000000000002"]
+    assert "framing_check" in reasons["0190b8a0-0000-7000-a000-000000000003"]
+    assert "header" in reasons["0190b8a0-0000-7000-a000-000000000004"]
+    assert acknowledgement(log_root, "0190b8a0-0000-7000-a000-000000000004")["outcome"] == REJECTED
+
+
+def test_a_gap_holds_later_mail_until_it_arrives(log_root: Path) -> None:
+    uuid = "0190b8a0-0000-7000-a000-000000000005"
+    write_engine_message(log_root, 4, uuid, engine_text(4, uuid))
+    steward = holding(log_root)
+    mail = read_engine_mail(steward)
+    assert mail.gaps == {ENGINE: 3}
+    assert uuid not in [message.stored.message_uuid for message in mail.routable]
+
+
+# The framing_check: failed path
+
+
+def test_a_failed_message_is_never_acted_on_as_framed(log_root: Path) -> None:
+    with pytest.raises(InvalidArgument, match="ask-back"):
+        acknowledge(holding(log_root), ENGINE, FAILED_NEED, ACTED_ON, "routed to the visual engine")
+
+
+def test_a_failed_message_is_asked_back_once_with_the_holder_epoch(log_root: Path) -> None:
+    steward = holding(log_root)
+    reply = ask_back(steward, ENGINE, FAILED_NEED, "Which page's header is the mark for, and in which colours?")
+    [sent] = to_engine(log_root)
+    assert sent["message_uuid"] == reply and sent["kind"] == "question" and sent["reply_to"] == FAILED_NEED
+    assert sent["holder_epoch"] == 1 and sent["direction"] == TO_ENGINE and sent["sequence"] == 1 and sent["authentication"] == ""
+    assert "not routed" in acknowledgement(log_root, FAILED_NEED)["note"]
+    assert ask_back(steward, ENGINE, FAILED_NEED, "Again?") == reply  # a repeat sends nothing new
+    assert len(to_engine(log_root)) == 1
+    assert read_engine_mail(steward).ask_back == []
+
+
+def test_a_passed_message_is_not_asked_back_and_a_question_is_needed(log_root: Path) -> None:
+    steward = holding(log_root)
+    with pytest.raises(InvalidArgument, match="route it as framed"):
+        ask_back(steward, ENGINE, PASSED_READY, "Why?")
+    with pytest.raises(InvalidArgument, match="--question"):
+        ask_back(steward, ENGINE, FAILED_NEED, " ")
+
+
+def test_a_message_sent_after_a_new_holder_carries_the_newer_epoch(log_root: Path) -> None:
+    holding(log_root, "a")
+    successor = holding(log_root, "b")
+    send_to_engine(successor, ENGINE, "status-request", "Where does ask-2 stand?", ask="ask-2")
+    assert [message["holder_epoch"] for message in to_engine(log_root)] == [2]
+
+
+@pytest.mark.parametrize(
+    ("kind", "body", "reply_to", "message"),
+    [("need", "x", None, "not a kind the steward sends"), ("cancel", " ", None, "body is empty"), ("answer", "x", "nope", "reply_to")],
+)
+def test_a_steward_message_outside_the_standard_is_refused(
+    log_root: Path, kind: str, body: str, reply_to: str | None, message: str
+) -> None:
+    with pytest.raises(InvalidArgument, match=message):
+        send_to_engine(holding(log_root), ENGINE, kind, body, reply_to=reply_to)
+    assert to_engine(log_root) == []
+
+
+def test_the_kinds_each_side_sends_are_the_pinned_kernels() -> None:
+    kernel_kinds = message_kinds()
+    for sender in (ENGINE_SENDER, STEWARD_SENDER):
+        assert kinds_sent_by(sender) == {kind.kind for kind in kernel_kinds.values() if kind.is_sent_by(sender)}
+    assert kinds_sent_by(ENGINE_SENDER) & kinds_sent_by(STEWARD_SENDER) == {"question"}
+    assert "need" not in kinds_sent_by(STEWARD_SENDER) and "answer" not in kinds_sent_by(ENGINE_SENDER)
+
+
+def test_every_fixture_is_what_the_pinned_engine_signal_writes() -> None:
+    """The fixtures were written by engine-signal; each is rebuilt from its header by the pinned kernel's writer, so a
+    change to the kernel's message format fails here until the fixtures are written again."""
+    fixtures = sorted(FIXTURE_QUEUE.rglob("*.md"))
+    assert fixtures
+    for path in fixtures:
+        fields, body = read_message(path.read_text(encoding="utf-8"))
+        draft = MessageDraft(fields["kind"], fields["fields"], body, fields.get("ask"), fields.get("reply_to"))
+        answers = tuple(
+            FramingAnswer(answer["revision"], answer["answer"] == "yes", answer["answered_by"], answer["model"], answer["seconds"])
+            for answer in fields["framing_check_answers"]
+        )
+        header = EngineMessageHeader(
+            fields["message_uuid"], fields["request"], fields["engine"], fields["sequence"], fields["sent_at"], answers
+        )
+        assert engine_message_text(draft, header) == path.read_text(encoding="utf-8"), path.name
+
+
+def test_engines_are_listed_from_the_request_directory_only(log_root: Path) -> None:
+    queue = DirectoryQueue(log_root / "another-queue")
+    assert engines_with_streams(queue, REQUEST) == []
+    (queue.root / REQUEST / ENGINE / TO_STEWARD).mkdir(parents=True)
+    (queue.root / REQUEST / "Not-An-Identifier").mkdir()
+    (queue.root / REQUEST / "a-file").write_text("", encoding="utf-8")
+    assert engines_with_streams(queue, REQUEST) == [ENGINE]
+    with pytest.raises(InvalidArgument, match="not an identifier"):
+        engines_with_streams(queue, "../escape")
+
+
+# The command line
+
+
+def run(log_root: Path, *argv: str) -> int:
+    return cli.main(["--log-root", str(log_root), "--request", REQUEST, "--session-id", "steward-session-a", *argv], lambda: NOW, minter())
+
+
+def test_the_command_line_holds_reads_asks_back_and_refuses_a_replaced_session(log_root: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert run(log_root, "environment") == 0
+    assert f"{REQUEST_VARIABLE}={REQUEST}" in capsys.readouterr().out
+    assert run(log_root, "hold") == 0
+    assert "epoch 1" in capsys.readouterr().out
+    assert run(log_root, "mail") == 0
+    assert "ASK BACK" in capsys.readouterr().out
+    assert run(log_root, "ack", ENGINE, FAILED_NEED, "--note", "routed") == cli.EXIT_REFUSED
+    assert run(log_root, "ask-back", ENGINE, FAILED_NEED, "--question", "Which page?") == 0
+    assert run(log_root, "ack", ENGINE, PASSED_READY, "--note", "integrated") == 0
+    capsys.readouterr()
+    assert run(log_root, "mail") == 0
+    assert "no unread messages" in capsys.readouterr().out
+    take_hold(log_root, REQUEST, "steward-session-b", lambda: NOW, minter())
+    assert run(log_root, "send", ENGINE, "cancel", "--body", "Stop.") == cli.EXIT_REFUSED
+    assert "epoch 2" in capsys.readouterr().err

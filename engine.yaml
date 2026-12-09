@@ -1,0 +1,9 @@
+# This engine's identity (kernel: artifact-types/registry.md § Engine Identity).
+# engine_uuid was minted by engine-scaffold and never changes; a fork mints a new one.
+engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb
+engine_slug: steward
+engine_name: "Steward"
+engine_purpose: "Takes what the people of a group need, routes each ask to the engine that rules its result, and tracks it to completion."
+engine_version: "0.1.0"
+# Empty until the first standards package is signed, so a steward routes nothing here yet.
+produced_result_kinds: []

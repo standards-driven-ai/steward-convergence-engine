@@ -1,0 +1,26 @@
+# engine-lint configuration (the kernel's tool, at the commit pinned in pyproject.toml).
+# Severities: blocking, warning, notice, off (every check is blocking unless set under checks, except the notices).
+engine_identity_file: engine.yaml
+
+governed_dirs:
+  - backlog
+  - decisions
+  - guidelines
+  - registries
+
+# Index registries list exactly the records of one kind in their directory.
+index_registries:
+  decisions/registry.md: decision
+  guidelines/registry.md: guideline
+  registries/registry.md: registry
+
+# Terms the professional has ruled out, checked in every scanned file except this one.
+forbidden_terms:
+  - term: blueprint
+    say_instead: "\"technical system design\", or the design term that fits"
+
+scanned_suffixes: [".md", ".yaml", ".yml", ".toml", ".py"]
+# Markdown that is not content of a record kind (CONTENT_OUTSIDE_KINDS), each with its reason:
+# - tests/fixtures: message files in engine-signal's queue format, written as test input, not records.
+content_exempt_paths: ["tests/fixtures"]
+excluded_dirs: [".git", ".venv", ".uv-cache", ".claude", ".pytest_cache", ".mypy_cache", "__pycache__"]
