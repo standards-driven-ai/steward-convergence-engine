@@ -31,7 +31,7 @@ How the steward and an engine exchange messages: the queue and its files, delive
 
 - **At least once.** A message stays unread until the receiver's tool records an acknowledgement for it (§ The Message Queue). A crash before that means it is offered again.
 - **Acted on once.** The receiver's tool refuses to act on a message identifier it has already acknowledged. What a message causes carries an identifier derived from the message's own, so a repeat produces the same thing and not a second one (§ Holding a Request).
-- **Order within one stream only**, by the time-ordered UUID that names each message, the sender's time order; nothing counts a stream's messages, so two hosts writing one stream never repeat a name. A file named in the queue's earlier layout is refused, never skipped. Nothing is ordered across streams or across engines.
+- **Order within one stream only**, by the time-ordered UUID that names each message (the kernel's `guideline:engine-messages` § Where Messages Are Kept). Nothing is ordered across streams or across engines.
 - **A reply the sender needs is a message** that names the one it answers.
 - **Unreadable mail is rejected** by the tool, with a rejection the sender can see. It never becomes an obligation of the session.
 - **Loss is loud.** The steward's log shows every message not yet acknowledged and for how long.
