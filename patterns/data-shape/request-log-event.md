@@ -43,7 +43,7 @@ An event never holds a path, a process or terminal identifier, or a harness's ow
 | `request-opened` | `intent_summary` (one line); `participant_member_uuids` (each a version 4 `member_uuid`); `conversation` (where it is happening) |
 | `routing-decision` | § A Classified Ask, then `engine` (the slug chosen) and `engines_producing_kind` (every catalogued engine producing the kind when it was routed) |
 | `unproduced-kind` | § A Classified Ask, and nothing more: no engine produced the kind, so the ask went to the member |
-| `routing-correction` | `ask`; `corrects_event_uuid` (the `routing-decision` corrected); `was` and `corrected_to`, each `{result_kind, engine}`; `reason`; `corrected_by_member_uuid`; `bound_crossed`, only when the correction names one: the slug of a bound the `was` engine states |
+| `routing-correction` | `ask`; `corrects_event_uuid` (the `routing-decision` corrected); `was` and `corrected_to`, each `{result_kind, engine}`; `reason`; `corrected_by_member_uuid` |
 | `run-started` | `engine`; `harness` (`claude-code` or `opencode`, the kernel's launch harnesses: `guideline:harness-support`); `harness_command` (the command and flags, as a list); `session_host` (`tmux`) |
 | `run-stopped` | `engine`; `reason`; `session_host` |
 

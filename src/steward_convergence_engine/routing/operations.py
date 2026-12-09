@@ -13,7 +13,7 @@ from convergence_engine_kernel.errors import InvalidArgument
 
 from steward_convergence_engine.identifiers import require_ask_identifier, require_member_uuid, require_request_uuid, require_session_uuid
 from steward_convergence_engine.record_commits import CommitRecords
-from steward_convergence_engine.routing.catalog import RoutableEngine, engines_producing, require_catalogued
+from steward_convergence_engine.routing.catalog import RoutableEngine, engines_producing
 from steward_convergence_engine.routing.request_log import (
     REQUEST_OPENED,
     ROUTING_CORRECTION,
@@ -192,16 +192,6 @@ class RoutingCorrection:
     engine: str
     reason: str
     corrected_by_member_uuid: str
-    bound_crossed: str | None  # the slug of a bound of the engine first routed to, which the route crossed
-
-
-def _bound_of(engines: list[RoutableEngine], engine: str, bound_slug: str) -> str:
-    """The bound slug, when the catalogued engine states it; refused, naming the bounds it does state, otherwise."""
-    found = require_catalogued(engines, engine)
-    stated = [bound.bound_slug for bound in found.bounds]
-    if bound_slug not in stated:
-        raise InvalidArgument(f"`{engine}` states no bound `{bound_slug}` (its bounds: {', '.join(stated) or 'none'})")
-    return bound_slug
 
 
 def correct_routing(log: RoutingLog, engines: list[RoutableEngine], correction: RoutingCorrection) -> str:
@@ -225,6 +215,4 @@ def correct_routing(log: RoutingLog, engines: list[RoutableEngine], correction: 
         "reason": _text("--reason", correction.reason),
         "corrected_by_member_uuid": require_member_uuid("--corrected-by", correction.corrected_by_member_uuid),
     }
-    if correction.bound_crossed is not None:
-        fields["bound_crossed"] = _bound_of(engines, corrected["engine"], correction.bound_crossed)
     return write_event(log, correction.request, fields)

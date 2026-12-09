@@ -11,7 +11,6 @@ import pytest
 import yaml
 from convergence_engine_kernel.discovery import cache
 from convergence_engine_kernel.discovery.manifest import EngineManifest
-from convergence_engine_kernel.engine_bounds import Bound
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.grants.workspaces import WORKSPACE_DIRECTORY_VARIABLE
 from convergence_engine_kernel.identity import uuid_version
@@ -77,13 +76,10 @@ def minter() -> Callable[[], str]:
     return lambda: f"0190b8a0-0000-7000-9000-{next(counter):012d}"
 
 
-PRODUCT_BOUNDS = (Bound("no-system-design", "Does not design the technical system"), Bound("no-code", "Does not write code"))
-
-
-def manifest(slug: str, repository: str, kinds: tuple[str, ...], bounds: tuple[Bound, ...] = ()) -> EngineManifest:
+def manifest(slug: str, repository: str, kinds: tuple[str, ...]) -> EngineManifest:
     uuid = {"software-product": "1", "software-design": "2", "software-implementation": "3", "second-design": "4"}[slug]
     return EngineManifest(
-        repository, COMMIT, f"4f1c2a9e-0000-4000-8000-00000000000{uuid}", slug, slug.title(), "Purpose", "0.1.0", kinds, (), (), bounds
+        repository, COMMIT, f"4f1c2a9e-0000-4000-8000-00000000000{uuid}", slug, slug.title(), "Purpose", "0.1.0", kinds, (), ()
     )
 
 
@@ -92,7 +88,7 @@ def catalog_cache(tmp_path: Path) -> Path:
     path = tmp_path / "catalogs.sqlite"
     conn = cache.open_cache(path)
     for found in (
-        manifest("software-product", str(tmp_path / "product"), ("use-case",), PRODUCT_BOUNDS),
+        manifest("software-product", str(tmp_path / "product"), ("use-case",)),
         manifest("software-design", str(tmp_path / "design"), ("technical-design",)),
         manifest("software-implementation", "https://example.org/implementation.git", ("merge-proposal",)),
     ):
@@ -198,27 +194,19 @@ def test_the_catalog_lists_each_engine_with_its_result_kinds(engines: list[Routa
     }
 
 
-def test_the_catalog_lists_the_bounds_each_engine_states(engines: list[RoutableEngine]) -> None:
-    assert {engine.engine_slug: engine.bounds for engine in engines} == {
-        "software-design": (),
-        "software-implementation": (),
-        "software-product": PRODUCT_BOUNDS,
-    }
-
-
-def test_an_engine_with_no_result_kinds_or_bounds_is_listed_with_none(tmp_path: Path) -> None:
+def test_an_engine_with_no_result_kinds_is_listed_with_none(tmp_path: Path) -> None:
     conn = cache.open_cache(tmp_path / "c.sqlite")
     cache.store_direct_read(conn, manifest("software-product", "/product", ()), NOW)
-    assert [(engine.produced_result_kinds, engine.bounds) for engine in routable_engines(conn)] == [((), ())]
+    assert [engine.produced_result_kinds for engine in routable_engines(conn)] == [()]
 
 
-def test_the_newest_source_gives_an_engines_kinds_and_bounds(tmp_path: Path) -> None:
+def test_the_newest_source_gives_an_engines_kinds(tmp_path: Path) -> None:
     conn = cache.open_cache(tmp_path / "c.sqlite")
-    cache.store_direct_read(conn, manifest("software-product", "/product", ("use-case",), PRODUCT_BOUNDS), NOW)
+    cache.store_direct_read(conn, manifest("software-product", "/product", ("use-case",)), NOW)
     later = NOW + datetime.timedelta(days=1)
-    cache.store_direct_read(conn, manifest("software-product", "/product", ("use-case", "user-story"), PRODUCT_BOUNDS[:1]), later)
+    cache.store_direct_read(conn, manifest("software-product", "/product", ("use-case", "user-story")), later)
     [engine] = routable_engines(conn)
-    assert (engine.produced_result_kinds, engine.bounds) == (("use-case", "user-story"), PRODUCT_BOUNDS[:1])
+    assert engine.produced_result_kinds == ("use-case", "user-story")
 
 
 def test_engines_producing_finds_only_the_engines_listing_the_kind(engines: list[RoutableEngine], tmp_path: Path) -> None:
@@ -417,9 +405,7 @@ def test_routing_needs_an_opened_request_and_a_session(log: RoutingLog, engines:
 def test_a_correction_records_the_misroute_against_the_decision(log: RoutingLog, engines: list[RoutableEngine]) -> None:
     request = open_request(log, log.mint(), "Booking", [MEMBER], "here")
     recorded = record_routing(log, engines, decision(request))
-    correction = RoutingCorrection(
-        request, recorded.event_uuid, "technical-design", "software-design", "It is already specified", MEMBER, None
-    )
+    correction = RoutingCorrection(request, recorded.event_uuid, "technical-design", "software-design", "It is already specified", MEMBER)
     correct_routing(log, engines, correction)
     fields = read_events(log.log_root, request)[-1].fields
     assert fields["event_kind"] == ROUTING_CORRECTION
@@ -432,40 +418,15 @@ def test_a_correction_records_the_misroute_against_the_decision(log: RoutingLog,
 def test_a_correction_of_an_unknown_decision_or_to_the_same_route_is_refused(log: RoutingLog, engines: list[RoutableEngine]) -> None:
     request = open_request(log, log.mint(), "Booking", [MEMBER], "here")
     recorded = record_routing(log, engines, decision(request))
-    unknown = RoutingCorrection(request, "0190b8a0-0000-7000-9000-000000009999", "technical-design", "software-design", "why", MEMBER, None)
+    unknown = RoutingCorrection(request, "0190b8a0-0000-7000-9000-000000009999", "technical-design", "software-design", "why", MEMBER)
     with pytest.raises(InvalidArgument, match="no routing decision"):
         correct_routing(log, engines, unknown)
-    same = RoutingCorrection(request, recorded.event_uuid, "use-case", "software-product", "why", MEMBER, None)
+    same = RoutingCorrection(request, recorded.event_uuid, "use-case", "software-product", "why", MEMBER)
     with pytest.raises(InvalidArgument, match="nothing is corrected"):
         correct_routing(log, engines, same)
-    nowhere = RoutingCorrection(request, recorded.event_uuid, "brochure", "software-product", "why", MEMBER, None)
+    nowhere = RoutingCorrection(request, recorded.event_uuid, "brochure", "software-product", "why", MEMBER)
     with pytest.raises(NoEngineProducesKind):
         correct_routing(log, engines, nowhere)
-
-
-def test_a_correction_may_name_the_bound_of_the_engine_first_routed_to_that_the_route_crossed(
-    log: RoutingLog, engines: list[RoutableEngine]
-) -> None:
-    request = open_request(log, log.mint(), "Booking", [MEMBER], "here")
-    recorded = record_routing(log, engines, decision(request))
-    to_design = RoutingCorrection(request, recorded.event_uuid, "technical-design", "software-design", "A design ask", MEMBER, None)
-    for bound, message in (("no-such-bound", "its bounds: no-system-design, no-code"), ("No Code", "states no bound")):
-        with pytest.raises(InvalidArgument, match=message):
-            correct_routing(log, engines, replace(to_design, bound_crossed=bound))
-    assert len(read_events(log.log_root, request)) == 2
-    correct_routing(log, engines, replace(to_design, bound_crossed="no-system-design"))
-    assert read_events(log.log_root, request)[-1].fields["bound_crossed"] == "no-system-design"
-    correct_routing(log, engines, to_design)
-    assert "bound_crossed" not in read_events(log.log_root, request)[-1].fields
-
-
-def test_a_bound_is_named_only_for_an_engine_still_in_the_catalog(log: RoutingLog, engines: list[RoutableEngine]) -> None:
-    request = open_request(log, log.mint(), "Booking", [MEMBER], "here")
-    recorded = record_routing(log, engines, decision(request))
-    without_product = [engine for engine in engines if engine.engine_slug != "software-product"]
-    correction = RoutingCorrection(request, recorded.event_uuid, "technical-design", "software-design", "why", MEMBER, "no-code")
-    with pytest.raises(InvalidArgument, match="`software-product` is not in this machine's engine catalog"):
-        correct_routing(log, without_product, correction)
 
 
 # The request log
@@ -716,7 +677,7 @@ def test_the_command_line_opens_records_corrects_and_starts_committing_each_even
     main_before = git_output(group_workspace, "rev-parse", "main")
     assert run(["--cache", str(catalog_cache), "catalog"]) == 0
     listed = capsys.readouterr().out
-    assert "software-product: use-case" in listed and "  will not: Does not write code (no-code)" in listed
+    assert "software-product: use-case" in listed and "will not" not in listed
     request, common = opened(catalog_cache, capsys)
     record = [*common, "record", "--request", request, "--asked", "Book a table", "--restated", "Reserve a table"]
     record += ["--engine", "software-product", "--reason", "A new capability"]
@@ -726,16 +687,14 @@ def test_the_command_line_opens_records_corrects_and_starts_committing_each_even
     decision_uuid = routed.split("decision ")[1].split()[0]
     correct = [*common, "correct", "--request", request, "--decision", decision_uuid, "--result-kind", "technical-design"]
     correct += ["--engine", "software-design", "--reason", "Specified", "--corrected-by", MEMBER]
-    assert run([*correct, "--bound-crossed", "no-such-bound"]) == cli.EXIT_REFUSED
-    assert "states no bound `no-such-bound` (its bounds: no-system-design, no-code)" in capsys.readouterr().err
-    assert run([*correct, "--bound-crossed", "no-system-design"]) == 0
+    assert run(correct) == 0
     assert run([*common, "start", "--request", request, "--engine", "software-design"]) == cli.EXIT_REFUSED
     assert "take the hold" in capsys.readouterr().err
     request_log = open_request_log(request)
     host = read_machine_settings().host_uuid or ""
     take_hold(request_log.log_root, request, common[-1], host, lambda: NOW, SHARED_MINT, request_log.commit)
     events = read_events(request_log.log_root, request)
-    assert events[-1].fields["bound_crossed"] == "no-system-design"
+    assert "bound_crossed" not in events[-1].fields
     assert events[-1].fields["host_uuid"] == read_machine_settings().host_uuid
     assert run([*common, "start", "--request", request, "--engine", "software-design"]) == 0
     started = capsys.readouterr().out

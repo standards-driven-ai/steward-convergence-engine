@@ -81,9 +81,6 @@ def _parser() -> argparse.ArgumentParser:
     correct.add_argument("--engine", required=True, help="the engine it is corrected to")
     correct.add_argument("--reason", required=True)
     correct.add_argument("--corrected-by", required=True, help="the member_uuid of the member who corrected it")
-    correct.add_argument(
-        "--bound-crossed", default=None, help="the bound_slug of the bound of the engine first routed to that the route crossed"
-    )
 
     start = commands.add_parser("start", help="start the engine's session for the request in the session host; prints how to attach")
     start.add_argument("--request", required=True)
@@ -126,8 +123,6 @@ def main(
             for engine in engines:
                 kinds = ", ".join(engine.produced_result_kinds) or "(none)"
                 print(f"{engine.engine_slug}: {kinds}  [{engine.repository} at {engine.commit[:12]}]")
-                for bound in engine.bounds:
-                    print(f"  will not: {bound.statement} ({bound.bound_slug})")
             return 0
         if arguments.command == "record":
             for paired in (("second_kind", "second_classifier"), ("confirmed_by", "confirmation")):
@@ -172,7 +167,6 @@ def main(
                 arguments.engine,
                 arguments.reason,
                 arguments.corrected_by,
-                arguments.bound_crossed,
             )
             print(f"recorded correction {correct_routing(log, engines, correction)} (a misroute)")
         elif arguments.command == "stop":
