@@ -2,7 +2,7 @@
 name: guard-standards-conformance
 description: "Reviewer for guardrail:standards-conformance (Standards Conformance). Applies its checklist to the change the review context describes."
 model: claude-opus-5-5
-harness_models: {opencode: moonshotai/kimi-k3.1}
+harness_models: {opencode: moonshotai/kimi-k3.1-pro}
 tools: [read, grep, glob, shell]
 shell_commands: ["git diff *", "git show *", "git log *", "uv run --frozen engine-context-retrieval *", "engine-context-retrieval *"]
 ---

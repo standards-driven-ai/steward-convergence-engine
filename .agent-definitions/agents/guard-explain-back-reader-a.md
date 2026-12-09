@@ -2,7 +2,7 @@
 name: guard-explain-back-reader-a
 description: "One of the two blind readers for guardrail:explain-back. Explains what a diff does, file by file, without any statement of intent. Pass only the diff."
 model: claude-haiku-5-5
-harness_models: {opencode: moonshotai/kimi-k3.1}
+harness_models: {opencode: moonshotai/kimi-k3.1-pro}
 tools: [read, grep, glob, shell]
 shell_commands: ["git diff *", "git show *", "git log *"]
 ---
