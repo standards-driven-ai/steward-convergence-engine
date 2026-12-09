@@ -24,7 +24,6 @@ from convergence_engine_kernel.machine_settings import (
 from convergence_engine_kernel.messages.operations import QUEUE_VARIABLE, REQUEST_VARIABLE
 
 from steward_convergence_engine.messages.holders import NotTheHolder, take_hold
-from steward_convergence_engine.record_commits import commit_records
 from steward_convergence_engine.routing import cli
 from steward_convergence_engine.routing.catalog import RoutableEngine, engines_producing, routable_engines
 from steward_convergence_engine.routing.engine_sessions import (
@@ -37,9 +36,7 @@ from steward_convergence_engine.routing.engine_sessions import (
 from steward_convergence_engine.routing.group_workspace import (
     REQUEST_LOG_DIRECTORY,
     GroupWorkspaceInsideTheSteward,
-    GroupWorkspaceOffItsDefaultBranch,
-    request_log_root,
-    require_on_default_branch,
+    locate_request_log,
     require_outside_the_steward,
 )
 from steward_convergence_engine.routing.operations import (
@@ -133,7 +130,8 @@ def workspace_checkout(root: Path, workspace_uuid: str) -> Path:
     git(root, "init", "-q", "-b", "main")
     identity = {"workspace_uuid": workspace_uuid, "workspace_slug": "group-workspace", "workspace_name": "A group workspace"}
     (root / "workspace.yaml").write_text(yaml.safe_dump(identity, sort_keys=False), encoding="utf-8")
-    git(root, "add", "workspace.yaml")
+    (root / ".gitignore").write_text(".claude/worktrees/\n", encoding="utf-8")
+    git(root, "add", "workspace.yaml", ".gitignore")
     git(root, "-c", "user.name=test", "-c", "user.email=test@example.org", "commit", "-q", "-m", "identity")
     return root
 
@@ -236,38 +234,23 @@ def test_an_empty_cache_lists_nothing(tmp_path: Path) -> None:
 # The group workspace
 
 
-def test_the_request_log_is_in_the_group_workspace_this_machine_acts_for(group_workspace: Path) -> None:
+def test_the_request_log_is_in_the_stewards_worktree_of_the_group_workspace(group_workspace: Path) -> None:
     set_group_workspace(WORKSPACE)
-    assert request_log_root() == group_workspace.resolve() / REQUEST_LOG_DIRECTORY
-
-
-def test_a_group_workspace_checkout_off_its_default_branch_is_refused(group_workspace: Path) -> None:
-    set_group_workspace(WORKSPACE)
-    git(group_workspace, "checkout", "-q", "-b", "workspace/setup")
-    with pytest.raises(GroupWorkspaceOffItsDefaultBranch, match="has workspace/setup checked out, not its default branch main"):
-        request_log_root()
-    git(group_workspace, "checkout", "-q", "--detach")
-    with pytest.raises(GroupWorkspaceOffItsDefaultBranch, match="a detached HEAD"):
-        request_log_root()
-    git(group_workspace, "checkout", "-q", "main")
-    assert request_log_root() == group_workspace.resolve() / REQUEST_LOG_DIRECTORY
-
-
-def test_the_default_branch_is_read_without_its_remote_prefix(group_workspace: Path) -> None:
-    assert require_on_default_branch(group_workspace, "origin/main") == group_workspace
-    with pytest.raises(GroupWorkspaceOffItsDefaultBranch):
-        require_on_default_branch(group_workspace, "origin/trunk")
+    host = read_machine_settings().host_uuid
+    worktree = group_workspace.resolve() / ".claude" / "worktrees" / f"request-log-{host}"
+    assert locate_request_log().log_root == worktree / REQUEST_LOG_DIRECTORY
+    assert git_output(worktree, "symbolic-ref", "--short", "HEAD").strip() == f"request-log/{host}"
 
 
 def test_a_machine_naming_no_group_workspace_refuses_with_the_command_to_run(group_workspace: Path) -> None:
     with pytest.raises(MachineSettingMissing, match="engine-config machine set-group-workspace"):
-        request_log_root()
+        locate_request_log()
 
 
 def test_the_environment_names_no_group_workspace(group_workspace: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("STEWARD_GROUP_WORKSPACE_UUID", WORKSPACE)
     with pytest.raises(MachineSettingMissing):
-        request_log_root()
+        locate_request_log()
 
 
 @pytest.mark.parametrize("inside", [Path(), Path("request-log"), Path("..")])
@@ -513,7 +496,7 @@ def test_an_unreadable_event_is_refused_not_skipped(log: RoutingLog, text: str, 
 def test_the_command_line_refuses_a_malformed_event(catalog_cache: Path, group_workspace: Path, capsys: pytest.CaptureFixture[str]) -> None:
     set_group_workspace(WORKSPACE)
     request = "0190b8a0-0000-7000-9000-000000000001"
-    directory = group_workspace / REQUEST_LOG_DIRECTORY / "events" / request
+    directory = locate_request_log().log_root / "events" / request
     directory.mkdir(parents=True)
     (directory / "0190b8a0-0000-7000-9000-000000000002.yaml").write_text("event_uuid: [unclosed\n", encoding="utf-8")
     record = ["--cache", str(catalog_cache), "--session-uuid", SESSION, "record", "--request", request, "--asked", "a", "--restated", "b"]
@@ -701,7 +684,7 @@ def test_open_mints_the_session_uuid_and_later_commands_take_it(
     request, common = opened(catalog_cache, capsys)
     session_uuid = common[-1]
     assert uuid_version(session_uuid) == 4
-    [event] = read_events(group_workspace / REQUEST_LOG_DIRECTORY, request)
+    [event] = read_events(locate_request_log().log_root, request)
     assert event.fields["session_uuid"] == session_uuid
     given = ["--cache", str(catalog_cache), "--session-uuid", SESSION, "open", "--summary", "B", "--participant", MEMBER]
     assert run([*given, "--conversation", "here"]) == 0
@@ -716,7 +699,7 @@ def test_the_command_line_opens_records_corrects_and_starts_committing_each_even
     catalog_cache: Path, group_workspace: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     set_group_workspace(WORKSPACE)
-    commits_before = int(git_output(group_workspace, "rev-list", "--count", "HEAD"))
+    main_before = git_output(group_workspace, "rev-parse", "main")
     assert run(["--cache", str(catalog_cache), "catalog"]) == 0
     listed = capsys.readouterr().out
     assert "software-product: use-case" in listed and "  will not: Does not write code (no-code)" in listed
@@ -734,9 +717,9 @@ def test_the_command_line_opens_records_corrects_and_starts_committing_each_even
     assert run([*correct, "--bound-crossed", "no-system-design"]) == 0
     assert run([*common, "start", "--request", request, "--engine", "software-design"]) == cli.EXIT_REFUSED
     assert "take the hold" in capsys.readouterr().err
-    log_root = group_workspace / REQUEST_LOG_DIRECTORY
-    take_hold(log_root, request, common[-1], read_machine_settings().host_uuid or "", lambda: NOW, SHARED_MINT, commit_records)
-    events = read_events(group_workspace / REQUEST_LOG_DIRECTORY, request)
+    located = locate_request_log()
+    take_hold(located.log_root, request, common[-1], read_machine_settings().host_uuid or "", lambda: NOW, SHARED_MINT, located.commit)
+    events = read_events(located.log_root, request)
     assert events[-1].fields["bound_crossed"] == "no-system-design"
     assert events[-1].fields["host_uuid"] == read_machine_settings().host_uuid
     assert run([*common, "start", "--request", request, "--engine", "software-design"]) == 0
@@ -748,10 +731,13 @@ def test_the_command_line_opens_records_corrects_and_starts_committing_each_even
     assert f"software-design: software-design-{request[-12:]} (detached)" in capsys.readouterr().out
     assert run([*common, "stop", "--request", request, "--engine", "software-design", "--reason", "Done"]) == 0
     assert f"stopped software-design for request {request}" in capsys.readouterr().out
-    assert len(list((group_workspace / REQUEST_LOG_DIRECTORY / "events" / request).iterdir())) == 5
-    assert int(git_output(group_workspace, "rev-list", "--count", "HEAD")) == commits_before + 6  # five events and the hold
+    assert len(list((located.log_root / "events" / request).iterdir())) == 5
+    side_branch = f"request-log/{read_machine_settings().host_uuid}"
+    assert int(git_output(group_workspace, "rev-list", "--count", f"main..{side_branch}")) == 6  # five events and the hold
+    assert git_output(group_workspace, "log", "-1", "--format=%s", side_branch).strip() == f"Request log: run-stopped for request {request}"
+    assert git_output(group_workspace, "rev-parse", "main") == main_before
     assert git_output(group_workspace, "status", "--porcelain") == ""
-    assert git_output(group_workspace, "log", "-1", "--format=%s").strip() == f"Request log: run-stopped for request {request}"
+    assert git_output(located.log_root, "status", "--porcelain") == ""
     SESSION_HOST.printed = ""
     assert run(["sessions", "--request", request]) == 0
     assert "no engine session is running" in capsys.readouterr().out
@@ -765,7 +751,7 @@ def test_the_command_line_exits_three_for_a_kind_no_engine_produces_and_two_when
     record = [*common, "record", "--request", request, "--asked", "a", "--restated", "b", "--reason", "r"]
     assert run([*record, "--result-kind", "brochure"]) == cli.EXIT_NO_ENGINE
     assert "no catalogued engine produces `brochure`: recorded as unproduced" in capsys.readouterr().err
-    assert read_events(group_workspace / REQUEST_LOG_DIRECTORY, request)[-1].fields["event_kind"] == UNPRODUCED_KIND
+    assert read_events(locate_request_log().log_root, request)[-1].fields["event_kind"] == UNPRODUCED_KIND
     assert git_output(group_workspace, "status", "--porcelain") == ""
     record += ["--engine", "software-product"]
     assert run([*record, "--result-kind", "use-case", "--second-kind", "use-case"]) == cli.EXIT_REFUSED
@@ -782,11 +768,12 @@ def test_an_event_that_cannot_be_committed_is_refused_loudly_and_kept(
 ) -> None:
     set_group_workspace(WORKSPACE)
     request, common = opened(catalog_cache, capsys)
-    (group_workspace / ".git" / "index.lock").write_text("", encoding="utf-8")
+    located = locate_request_log()
+    (Path(git_output(located.log_root.parent, "rev-parse", "--absolute-git-dir").strip()) / "index.lock").write_text("", encoding="utf-8")
     record = [*common, "record", "--request", request, "--asked", "a", "--restated", "b", "--reason", "r"]
     assert run([*record, "--result-kind", "use-case", "--engine", "software-product"]) == cli.EXIT_REFUSED
     assert "written but not committed" in capsys.readouterr().err
-    assert len(read_events(group_workspace / REQUEST_LOG_DIRECTORY, request)) == 2
+    assert len(read_events(located.log_root, request)) == 2
 
 
 def test_the_catalog_says_so_when_nothing_is_catalogued(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

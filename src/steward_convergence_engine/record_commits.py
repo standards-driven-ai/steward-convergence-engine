@@ -2,8 +2,8 @@
 
 The steward commits request-log events and messages as they occur (`guideline:reception-and-the-request-log`
 § The Request Log; `decision:2026-11-24-the-steward-commits-operational-records`). Only the paths written are committed,
-on whatever branch the workspace's checkout has, and nothing is pushed. A commit that fails is raised, naming what was
-written, so a written record is never left uncommitted in silence.
+on the branch of the checkout that holds them: the steward's side branch (`request_log_branches`). A commit that fails
+is raised, naming what was written, so a written record is never left uncommitted in silence.
 
 Effects: runs git in the checkout that holds the paths.
 """

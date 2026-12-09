@@ -25,9 +25,8 @@ from steward_convergence_engine.messages.steward_mail import (
     read_engine_mail,
     send_to_engine,
 )
-from steward_convergence_engine.record_commits import CommitRecords, commit_records
 from steward_convergence_engine.routing.catalog import require_catalogued, routable_engines
-from steward_convergence_engine.routing.group_workspace import request_log_root
+from steward_convergence_engine.routing.group_workspace import RequestLogCheckout, locate_request_log
 
 EXIT_REFUSED = 2
 
@@ -67,17 +66,17 @@ def main(
     argv: list[str] | None = None,
     now: Callable[[], datetime.datetime] = lambda: datetime.datetime.now(datetime.UTC),
     mint: Callable[[], str] = mint_time_ordered_uuid,
-    locate_log_root: Callable[[], Path] = request_log_root,
-    commit: CommitRecords = commit_records,
+    locate_log: Callable[[], RequestLogCheckout] = locate_request_log,
 ) -> int:
     arguments = _parser().parse_args(argv)
     try:
-        session = StewardSession(locate_log_root(), arguments.request, arguments.session_uuid, now, mint, commit)
+        located = locate_log()
+        session = StewardSession(located.log_root, arguments.request, arguments.session_uuid, now, mint, located.commit)
         if arguments.command == "environment":
             for name, value in engine_session_environment(session).items():
                 print(f"{name}={shlex.quote(value)}")
         elif arguments.command == "hold":
-            held = take_hold(session.log_root, session.request, session.session_uuid, host_uuid(), now, mint, commit)
+            held = take_hold(session.log_root, session.request, session.session_uuid, host_uuid(), now, mint, session.commit)
             print(f"holds request {session.request} at epoch {held.epoch}")
         elif arguments.command == "mail":
             mail = read_engine_mail(session)

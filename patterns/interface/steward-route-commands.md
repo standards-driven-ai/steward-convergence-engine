@@ -40,14 +40,14 @@ The command a steward session calls to route: `steward-route` (`task route -- �
 | `sessions` | `--request` | Asks the session host which of the request's engine sessions it is running | each engine, its session's name, whether a person is attached, and the command that attaches to it |
 | `stop` | `--request`, `--engine` (one with a run for the request), `--reason` | Requires the session to hold the request. Stops the engine's session; then writes and commits `run-stopped` | the event's `event_uuid` |
 
-The group workspace a command records in is the one this machine's kernel settings name, set with `task config -- machine set-group-workspace <checkout or workspace_uuid>` and shown with `task config -- machine show` (the kernel's `guideline:configuration` § This Machine's Settings). A workspace that is, or holds, the steward's own repository is refused, as is a checkout not on its default branch (`guideline:routing` § The Routing Tool; `guideline:reception-and-the-request-log` § The Request Log).
+The group workspace a command records in is the one this machine's kernel settings name, set with `task config -- machine set-group-workspace <checkout or workspace_uuid>` and shown with `task config -- machine show` (the kernel's `guideline:configuration` § This Machine's Settings). A workspace that is, or holds, the steward's own repository is refused (`guideline:routing` § The Routing Tool), as is one that does not git-ignore `.claude/worktrees/`, where the steward keeps its worktree (`guideline:reception-and-the-request-log` § The Request Log).
 
 ### Exit Codes
 
 | Code | Means |
 | --- | --- |
 | 0 | Done |
-| 2 | Refused: an argument, the request log, a session that does not hold the request (`start`, `stop`), a group workspace checkout off its default branch, an event that cannot be committed, a command the session host refused, a group workspace or host UUID this machine's settings do not give, or a group workspace inside the steward's repository. The message says which, and for a missing setting the command to run |
+| 2 | Refused: an argument, the request log, a session that does not hold the request (`start`, `stop`), a steward worktree that cannot be made or used, an event that cannot be committed, a command the session host refused, a group workspace or host UUID this machine's settings do not give, or a group workspace inside the steward's repository. The message says which, and for a missing setting the command to run |
 | 3 | No catalogued engine produces the result kind: the ask was recorded as `unproduced-kind` and goes to the member |
 
 ## Example

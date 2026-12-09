@@ -18,7 +18,7 @@ related_records:
 
 ## What
 
-An engine's session writes its messages into the request's queue with the kernel's `engine-signal`, and nothing commits them: the steward commits only what it wrote (`guideline:reception-and-the-request-log` § The Request Log). Whether the steward, the engine's session or another tool should commit them is undecided.
+An engine's session writes its messages into the request's queue with the kernel's `engine-signal` (the kernel's `guideline:engine-messages` § Using engine-signal, which names no commit), and the steward commits only what it wrote (`guideline:reception-and-the-request-log` § The Request Log). Who commits engines' messages is undecided.
 
 ## Why It Matters
 
@@ -26,8 +26,10 @@ Until someone commits them, engines' messages exist only in this machine's worki
 
 ## Context to Resume
 
-- The review of the fixes on 2026-12-09 found the steward committing the request's whole queue, engines' messages included. That was changed back to the steward committing only its own records, and this question was left open.
+- Commit 6f5c97f changed the steward from committing the request's whole queue, engines' messages included, to committing only its own records, and left this question open.
+- Who could commit them: the steward, the engine's session, or another tool.
+- Constraints: the steward commits only what it wrote; only the request's holder writes for the steward (`guideline:messages-between-steward-and-engines` § Holding a Request); `engine-signal` is the engines' writer.
 
 ## Intended Shape
 
-**Target:** a ruling on who commits engines' messages, then that committer and a test. **Trigger:** before request-log commits are pushed (`backlog:request-log-commits-reach-the-shared-default-branch`), or on request. **Gap meanwhile:** engines' messages stay uncommitted in the group workspace's checkout.
+**Target:** a ruling on who commits engines' messages, then that committer and a test. **Trigger:** before request-log commits are pushed (`backlog:request-log-commits-reach-the-shared-default-branch`), or on request. **Gap meanwhile:** engines' messages stay uncommitted in the steward's worktree.

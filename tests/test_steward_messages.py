@@ -31,10 +31,10 @@ from convergence_engine_kernel.messages.kinds import ENGINE as ENGINE_SENDER
 from convergence_engine_kernel.messages.kinds import STEWARD as STEWARD_SENDER
 from convergence_engine_kernel.messages.kinds import message_kinds
 from convergence_engine_kernel.messages.operations import ACTED_ON, DEFERRED, QUEUE_VARIABLE, REJECTED, REQUEST_VARIABLE
-from convergence_engine_kernel.messages.transport import AlreadyAcknowledged, DirectoryQueue, StreamAddress
+from convergence_engine_kernel.messages.transport import ACKNOWLEDGEMENTS, MESSAGES, AlreadyAcknowledged, DirectoryQueue, StreamAddress
 
 from steward_convergence_engine.messages import cli
-from steward_convergence_engine.messages.holders import NotTheHolder, current_holder, require_holder, take_hold
+from steward_convergence_engine.messages.holders import Holder, NotTheHolder, current_holder, require_holder, take_hold
 from steward_convergence_engine.messages.steward_mail import (
     QUEUE,
     StewardSession,
@@ -46,6 +46,7 @@ from steward_convergence_engine.messages.steward_mail import (
     read_engine_mail,
     send_to_engine,
 )
+from steward_convergence_engine.routing.group_workspace import RequestLogCheckout
 
 REQUEST = "0190b8a0-0000-7000-8000-000000000001"
 ENGINE = "software-design"
@@ -113,8 +114,13 @@ def to_engine(log_root: Path) -> list[dict[str, Any]]:
     return [header(stored.text) for stored in DirectoryQueue(log_root / QUEUE).messages(StreamAddress(REQUEST, ENGINE, TO_ENGINE))]
 
 
+def holder_event(log_root: Path, epoch: int) -> Path:
+    [path] = (log_root / "holders" / REQUEST).glob(f"{epoch:06d}-*.yaml")
+    return path
+
+
 def acknowledgement(log_root: Path, message_uuid: str) -> dict[str, Any]:
-    path = log_root / QUEUE / REQUEST / ENGINE / TO_STEWARD / "acknowledgements" / f"{message_uuid}.yaml"
+    path = log_root / QUEUE / REQUEST / ENGINE / TO_STEWARD / ACKNOWLEDGEMENTS / f"{message_uuid}.yaml"
     loaded: dict[str, Any] = yaml.safe_load(path.read_text(encoding="utf-8"))
     return loaded
 
@@ -145,7 +151,7 @@ def test_a_new_holder_raises_the_epoch_and_the_replaced_session_writes_nothing(l
     replaced = holding(log_root, "a")
     take_hold(log_root, REQUEST, sid("b"), HOST, lambda: NOW, minter(), record_commit)
     assert require_holder(log_root, REQUEST, sid("b")).epoch == 2
-    event = yaml.safe_load((log_root / "holders" / REQUEST / "000002.yaml").read_text())
+    event = yaml.safe_load(holder_event(log_root, 2).read_text())
     assert event["replaces_session_uuid"] == sid("a") and event["host_uuid"] == HOST and event["taken_at"] == "2026-12-08T09:30:00Z"
     for write in (
         lambda: read_engine_mail(replaced),
@@ -183,6 +189,18 @@ def test_two_sessions_taking_the_hold_at_once_get_different_epochs(log_root: Pat
     assert len(list((log_root / "holders" / REQUEST).iterdir())) == 1 + len(epochs)
 
 
+def test_two_hosts_holding_at_one_epoch_resolve_to_the_name_that_sorts_first(log_root: Path) -> None:
+    directory = log_root / "holders" / REQUEST
+    directory.mkdir(parents=True)
+    for event_uuid, label in (("0190b8a0-0000-7000-9000-000000000002", "later"), ("0190b8a0-0000-7000-9000-000000000001", "first")):
+        (directory / f"000001-{event_uuid}.yaml").write_text(yaml.safe_dump({"session_uuid": sid(label)}), encoding="utf-8")
+    assert current_holder(log_root, REQUEST) == Holder(1, sid("first"))
+    (directory / "000002-0190b8a0-0000-7000-9000-000000000003.yaml").write_text(
+        yaml.safe_dump({"session_uuid": sid("later")}), encoding="utf-8"
+    )
+    assert current_holder(log_root, REQUEST) == Holder(2, sid("later"))
+
+
 @pytest.mark.parametrize("session_uuid", [" ", "steward-session-a", "0190b8a0-0000-7000-9000-000000000001"])
 def test_only_a_steward_session_uuid_can_take_the_hold(log_root: Path, session_uuid: str) -> None:
     with pytest.raises(InvalidArgument, match="--session-uuid"):
@@ -192,7 +210,7 @@ def test_only_a_steward_session_uuid_can_take_the_hold(log_root: Path, session_u
 
 def test_each_write_is_committed_as_it_is_made(log_root: Path) -> None:
     steward = holding(log_root)
-    assert [([log_root / "holders" / REQUEST / "000001.yaml"], f"Request log: holder epoch 1 for request {REQUEST}")] == COMMITS
+    assert [([holder_event(log_root, 1)], f"Request log: holder epoch 1 for request {REQUEST}")] == COMMITS
     read_engine_mail(steward)
     assert len(COMMITS) == 1
     acknowledge(steward, ENGINE, PASSED_READY, ACTED_ON, "integrated")
@@ -200,12 +218,12 @@ def test_each_write_is_committed_as_it_is_made(log_root: Path) -> None:
     ask_back(steward, ENGINE, FAILED_NEED, "Which page?")
     queue_commits = COMMITS[1:]
     stream = log_root / QUEUE / REQUEST / ENGINE
-    sent = sorted((stream / TO_ENGINE / "messages").iterdir())
+    sent = sorted((stream / TO_ENGINE / MESSAGES).iterdir())
     assert [paths for paths, _ in queue_commits] == [
-        [stream / TO_STEWARD / "acknowledgements" / f"{PASSED_READY}.yaml"],
+        [stream / TO_STEWARD / ACKNOWLEDGEMENTS / f"{PASSED_READY}.yaml"],
         [sent[0]],
         [sent[1]],
-        [stream / TO_STEWARD / "acknowledgements" / f"{FAILED_NEED}.yaml"],
+        [stream / TO_STEWARD / ACKNOWLEDGEMENTS / f"{FAILED_NEED}.yaml"],
     ]
     assert all(path.is_file() for paths, _ in queue_commits for path in paths)
     messages = [message.removesuffix(f" for request {REQUEST}") for _, message in queue_commits]
@@ -250,7 +268,7 @@ def test_acknowledging_needs_a_note_and_a_message_that_exists(log_root: Path) ->
 
 
 def write_engine_message(log_root: Path, sequence: int, message_uuid: str, text: str) -> None:
-    directory = log_root / QUEUE / REQUEST / ENGINE / TO_STEWARD / "messages"
+    directory = log_root / QUEUE / REQUEST / ENGINE / TO_STEWARD / MESSAGES
     (directory / f"{sequence:06d}-{message_uuid}.md").write_text(text, encoding="utf-8")
 
 
@@ -279,11 +297,11 @@ def test_unreadable_mail_is_rejected_where_the_engine_sees_it(log_root: Path) ->
     assert "framing_check" in reasons["0190b8a0-0000-7000-a000-000000000003"]
     assert "header" in reasons["0190b8a0-0000-7000-a000-000000000004"]
     assert acknowledgement(log_root, "0190b8a0-0000-7000-a000-000000000004")["outcome"] == REJECTED
-    acknowledgements = log_root / QUEUE / REQUEST / ENGINE / TO_STEWARD / "acknowledgements"
-    rejected = sorted(acknowledgements / f"0190b8a0-0000-7000-a000-{number:012d}.yaml" for number in range(1, 5))
+    acknowledgements = log_root / QUEUE / REQUEST / ENGINE / TO_STEWARD / ACKNOWLEDGEMENTS
+    rejected_acknowledgement_paths = sorted(acknowledgements / f"0190b8a0-0000-7000-a000-{number:012d}.yaml" for number in range(1, 5))
     assert len(COMMITS) == 2  # the hold, then the rejections together
     paths, message = COMMITS[-1]
-    assert (sorted(paths), message) == (rejected, f"Request log: engine messages rejected for request {REQUEST}")
+    assert (sorted(paths), message) == (rejected_acknowledgement_paths, f"Request log: engine messages rejected for request {REQUEST}")
 
 
 def test_a_gap_holds_later_mail_until_it_arrives(log_root: Path) -> None:
@@ -396,7 +414,7 @@ def catalog_with(log_root: Path, *slugs: str) -> Path:
 
 def run(log_root: Path, *argv: str) -> int:
     common = ["--request", REQUEST, "--session-uuid", sid("steward-session-a"), "--cache", str(catalog_with(log_root, ENGINE))]
-    return cli.main([*common, *argv], lambda: NOW, minter(), lambda: log_root, record_commit)
+    return cli.main([*common, *argv], lambda: NOW, minter(), lambda: RequestLogCheckout(log_root, record_commit))
 
 
 def test_the_command_line_sends_only_to_a_catalogued_engine(log_root: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -415,13 +433,13 @@ def test_the_command_line_holds_as_this_machines_host_and_refuses_without_one(lo
     assert not (log_root / "holders").exists()
     minted = mint_host_uuid()
     assert run(log_root, "hold") == 0
-    assert yaml.safe_load((log_root / "holders" / REQUEST / "000001.yaml").read_text())["host_uuid"] == minted
+    assert yaml.safe_load(holder_event(log_root, 1).read_text())["host_uuid"] == minted
 
 
 def test_the_command_line_refuses_a_session_without_its_uuid(log_root: Path, capsys: pytest.CaptureFixture[str]) -> None:
     mint_host_uuid()
     argv = ["--request", REQUEST, "--session-uuid", "steward-session-a", "hold"]
-    assert cli.main(argv, lambda: NOW, minter(), lambda: log_root, record_commit) == cli.EXIT_REFUSED
+    assert cli.main(argv, lambda: NOW, minter(), lambda: RequestLogCheckout(log_root, record_commit)) == cli.EXIT_REFUSED
     assert "--session-uuid" in capsys.readouterr().err
     assert COMMITS == []
 

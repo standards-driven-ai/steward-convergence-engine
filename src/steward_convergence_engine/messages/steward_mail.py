@@ -73,11 +73,11 @@ class StewardSession:
         return self.queue.root / stream.request / stream.engine / stream.direction
 
     def message_path(self, stream: StreamAddress, stored: StoredMessage) -> Path:
-        """Where the kernel's `DirectoryQueue` puts a message, which it does not return."""
+        """Where the kernel's `DirectoryQueue` puts a message (`backlog:kernel-message-queue-paths-for-a-shared-request-log`)."""
         return self._stream_directory(stream) / MESSAGES / f"{stored.sequence:0{SEQUENCE_DIGITS}d}-{stored.message_uuid}.md"
 
     def acknowledgement_path(self, stream: StreamAddress, message_uuid: str) -> Path:
-        """Where the kernel's `DirectoryQueue` puts an acknowledgement, which it does not return."""
+        """Where the kernel's `DirectoryQueue` puts an acknowledgement (`backlog:kernel-message-queue-paths-for-a-shared-request-log`)."""
         return self._stream_directory(stream) / ACKNOWLEDGEMENTS / f"{message_uuid}.yaml"
 
 
@@ -158,7 +158,7 @@ def read_engine_mail(session: StewardSession) -> EngineMail:
     """Every engine's unread mail for the request, in each stream's order up to any gap; unreadable mail is rejected."""
     require_holder(session.log_root, session.request, session.session_uuid)
     mail = EngineMail([], [], [], {})
-    rejections: list[Path] = []
+    rejection_acknowledgement_paths: list[Path] = []
     for engine in engines_with_streams(session.queue, session.request):
         stream = StreamAddress(session.request, engine, TO_STEWARD)
         messages = session.queue.messages(stream)
@@ -176,12 +176,12 @@ def read_engine_mail(session: StewardSession) -> EngineMail:
                     stream, stored.message_uuid, _acknowledgement(session, stored.message_uuid, REJECTED, read)
                 )
                 mail.rejected.append((engine, stored.message_uuid, read))
-                rejections.append(session.acknowledgement_path(stream, stored.message_uuid))
+                rejection_acknowledgement_paths.append(session.acknowledgement_path(stream, stored.message_uuid))
                 continue
             message = EngineMessage(engine, stored, *read)
             (mail.ask_back if message.framing_failed else mail.routable).append(message)
     if mail.rejected:
-        session.commit_written(rejections, "engine messages rejected")
+        session.commit_written(rejection_acknowledgement_paths, "engine messages rejected")
     return mail
 
 

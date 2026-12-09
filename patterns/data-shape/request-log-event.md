@@ -16,7 +16,7 @@ related_records:
 
 ## Applies To
 
-One event in a request's stream of the request log: a YAML file at `events/{request}/{event_uuid}.yaml` in the group workspace's request log, written once by `steward-route` and never edited, then read back by it and by anything that derives a request's state. The rules for the log: `guideline:reception-and-the-request-log` § The Request Log. A holder change is its own file under `holders/`, and messages and their acknowledgements are the message queue's (`guideline:messages-between-steward-and-engines`); neither takes this shape.
+One event in a request's stream of the request log: a YAML file at `events/{request}/{event_uuid}.yaml` in the request log on the steward's side branch, written once by `steward-route` and never edited, then read back by it and by anything that derives a request's state. The rules for the log: `guideline:reception-and-the-request-log` § The Request Log. A holder change is its own file under `holders/`, and messages and their acknowledgements are the message queue's (`guideline:messages-between-steward-and-engines`); neither takes this shape.
 
 ## Shape
 
