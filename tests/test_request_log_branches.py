@@ -13,7 +13,13 @@ from convergence_engine_kernel.messages.transport import DirectoryQueue, StreamA
 
 from steward_convergence_engine.messages.holders import current_holder, take_hold
 from steward_convergence_engine.record_commits import commit_records
-from steward_convergence_engine.request_log_branches import SideBranch, StewardWorktreeRefused, local_branch_name, open_side_branch
+from steward_convergence_engine.request_log_branches import (
+    SideBranch,
+    StewardWorktreeRefused,
+    local_branch_name,
+    open_side_branch,
+    side_branch_name,
+)
 
 HOST_A = "4f1c2a9e-0000-4000-8000-0000000000a1"
 HOST_B = "4f1c2a9e-0000-4000-8000-0000000000b2"
@@ -67,6 +73,16 @@ def test_the_side_branch_is_made_from_the_default_branch_in_an_ignored_worktree(
     assert git(side.worktree, "rev-parse", "HEAD") == git(workspace, "rev-parse", "main")
     assert git(workspace, "status", "--porcelain") == ""
     assert open_side_branch(workspace, REQUEST, "main") == side
+
+
+@pytest.mark.parametrize("request_identifier", ["booking", "../escape", "0190b8a0-0000-7000-9000-00000000000"])
+def test_a_request_that_is_not_a_uuid_gets_no_branch_or_worktree(workspace: Path, request_identifier: str) -> None:
+    with pytest.raises(InvalidArgument, match="is not a request's UUID"):
+        side_branch_name(request_identifier)
+    with pytest.raises(InvalidArgument, match="is not a request's UUID"):
+        open_side_branch(workspace, request_identifier, "main")
+    assert not (workspace / ".claude").exists()
+    assert git(workspace, "branch", "--list", "request-log/*") == ""
 
 
 def test_a_workspace_that_does_not_ignore_the_worktrees_is_refused(

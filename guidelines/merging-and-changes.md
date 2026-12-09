@@ -54,12 +54,12 @@ How a request's work becomes pull requests, how engines' branches are integrated
 
 ## What the Steward Commits Directly
 
-- The steward commits its operational records directly, with no person's review: a request's log goes on its side branch, which is that request's pull request in the group workspace (`guideline:reception-and-the-request-log` § The Request Log).
+- The steward commits its operational records directly: a request's log is committed on its side branch with no person's review, and that branch is the request's pull request in the group workspace, merged as § Who Merges says (`guideline:reception-and-the-request-log` § The Request Log).
 - Standards, settings and Decisions still go through pull requests, as in any engine.
 - The steward is an engine, and follows the kernel's rules for engines in everything else.
 
 ## Who Merges
 
-- **Until open source:** the maintainer merges every pull request, unless the group sets `other.pull_requests_merged_by` to `steward` (`registry:steward-configuration-options`); then the steward merges a request's pull requests, its request log's among them, when it organizes their merge.
+- **Until open source:** the maintainer merges every pull request, unless the group sets `other.pull_requests_merged_by` to `steward` (`registry:steward-configuration-options`; the group's alone, so a member's own setting is refused); then the steward merges a request's pull requests, its request log's among them, when it organizes their merge.
 - **After open source:** whether agents merge a pull request once it is ready is configurable per engine.
 - **At general availability:** merging by hand is not the default.

@@ -28,8 +28,8 @@ related_records:
 
 - The steward commits each request-log record it writes, and nothing else with it, on the request's side branch `request-log/<request_uuid>`, in its own worktree for that request in the group workspace. The member's checkout and its branch play no part. Hosts writing the same request share its branch.
 - Every file it writes is a new path holding a UUID, written once and never edited, so hosts' commits to one branch merge without conflict.
-- The side branch is the request's own pull request in the group workspace (`decision:2026-11-27-one-pull-request-per-request-per-repository`), merged with the request's other pull requests by a merge commit. It takes in the default branch, or another host's commits, only by merging. Nothing is fast-forwarded, rebased or force-pushed, and no history is rewritten.
-- Who merges a request's pull requests is a group option (`registry:steward-configuration-options`): the maintainer by default, or the steward when it organizes their merge.
+- The side branch is the request's own pull request in the group workspace (`decision:2026-11-27-one-pull-request-per-request-per-repository`), merged with the request's other pull requests as `guideline:merging-and-changes` § Squash Merging sets, by a merge commit while squash is off. The request log's own commits, and a host taking in the default branch or another host's commits, are merged, never fast-forwarded, rebased or force-pushed, and no history is rewritten.
+- Until open source, who merges a request's pull requests is a group option, the group's alone (`registry:steward-configuration-options`): the maintainer by default, or the steward when it organizes their merge.
 - Until pushing is built, nothing is pushed (`backlog:request-log-commits-reach-the-shared-default-branch`).
 
 The rules: `guideline:reception-and-the-request-log` § The Request Log; who merges: `guideline:merging-and-changes` § Who Merges.

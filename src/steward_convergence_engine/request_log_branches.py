@@ -14,7 +14,7 @@ from pathlib import Path
 
 from convergence_engine_kernel.errors import KernelError
 
-from steward_convergence_engine.identifiers import require_identifier
+from steward_convergence_engine.identifiers import require_request_uuid
 
 SIDE_BRANCH_PREFIX = "request-log/"
 WORKTREES_DIRECTORY = Path(".claude") / "worktrees"
@@ -28,7 +28,7 @@ class StewardWorktreeRefused(KernelError):
 class SideBranch:
     workspace_root: Path  # the member's checkout of the group workspace
     worktree: Path  # the steward's own worktree, on `branch`
-    branch: str  # request-log/<request>
+    branch: str  # request-log/<request_uuid>
     default_branch: str  # the local name of the workspace's default branch, the side branch's start
 
 
@@ -48,7 +48,7 @@ def local_branch_name(default_branch: str) -> str:
 
 
 def side_branch_name(request: str) -> str:
-    require_identifier("request", request)
+    require_request_uuid(request)
     return f"{SIDE_BRANCH_PREFIX}{request}"
 
 

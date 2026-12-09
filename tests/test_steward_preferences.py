@@ -84,11 +84,20 @@ def test_a_configuration_setting_sharing_is_accepted_and_a_member_may_differ_fro
 def test_who_merges_is_an_other_tier_option_the_maintainer_by_default() -> None:
     options = options_with_the_stewards(STEWARD_ROOT)
     assert (options[PULL_REQUESTS_MERGED_BY].tier, options[PULL_REQUESTS_MERGED_BY].values) == ("other", ("maintainer", "steward"))
-    assert pull_requests_merged_by_in(configuration({})) == "maintainer"
+    assert pull_requests_merged_by_in(configuration({}), None) == "maintainer"
     files = {GROUP_CONFIGURATION_FILE: {"engines": {"steward": {"other": {"pull_requests_merged_by": "steward"}}}}}
-    assert pull_requests_merged_by_in(configuration(files)) == "steward"
+    assert pull_requests_merged_by_in(configuration(files), None) == "steward"
+    assert pull_requests_merged_by_in(configuration(files), MEMBER) == "steward"
     with pytest.raises(MalformedRecord):
         configuration({GROUP_CONFIGURATION_FILE: {"engines": {"steward": {"other": {"pull_requests_merged_by": "anyone"}}}}})
+
+
+def test_a_members_own_setting_of_who_merges_is_refused_as_the_groups_alone() -> None:
+    member_settings = {"engines": {"steward": {"other": {"pull_requests_merged_by": "maintainer"}}}}
+    files = {GROUP_CONFIGURATION_FILE: {"members": {MEMBER: member_settings}}}
+    with pytest.raises(MalformedRecord, match=f"is the group's alone; .*members.{MEMBER} must not set it"):
+        pull_requests_merged_by_in(configuration(files), MEMBER)
+    assert pull_requests_merged_by_in(configuration(files), "4f1c2a9e-0000-4000-8000-000000000002") == "maintainer"
 
 
 def test_the_retired_restate_requests_key_is_refused() -> None:

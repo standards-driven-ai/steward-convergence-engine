@@ -8,6 +8,7 @@ against the kernel's options and these together (the kernel's `guideline:configu
 from dataclasses import dataclass
 from pathlib import Path
 
+from convergence_engine_kernel.errors import MalformedRecord
 from convergence_engine_kernel.group_configuration.options import Option, parse_options
 from convergence_engine_kernel.group_configuration.reading import TIERS_REGISTRY, kernel_options, read_group_settings
 from convergence_engine_kernel.group_configuration.settings import GroupConfiguration
@@ -26,7 +27,7 @@ PULL_REQUESTS_MERGED_BY = f"engines.{STEWARD_SLUG}.other.pull_requests_merged_by
 class StewardPreferences:
     review_changes_and_assumptions: bool
     share_restated_asks: bool  # sharing never holds routing
-    pull_requests_merged_by: str  # maintainer or steward, for the group
+    pull_requests_merged_by: str  # a value of its registry row, the group's alone
     unresolved: str | None  # why the group workspace could not be read; the defaults then apply
 
 
@@ -51,9 +52,13 @@ def share_restated_asks_in(configuration: GroupConfiguration, member_uuid: str |
     return configuration.setting(SHARE_RESTATED_ASKS, member_uuid).value is True
 
 
-def pull_requests_merged_by_in(configuration: GroupConfiguration) -> str:
-    """Who merges a request's pull requests, the request log's among them: `maintainer` or `steward`, for the group."""
-    return str(configuration.setting(PULL_REQUESTS_MERGED_BY, None).value)
+def pull_requests_merged_by_in(configuration: GroupConfiguration, member_uuid: str | None) -> str:
+    """Who merges a request's pull requests, the request log's among them. It affects the whole group, so it is the
+    group's alone: a member's own setting of it is refused (the kernel's `backlog:group-and-personal-settings`)."""
+    resolved = configuration.setting(PULL_REQUESTS_MERGED_BY, member_uuid)
+    if resolved.defined_in != configuration.setting(PULL_REQUESTS_MERGED_BY, None).defined_in:
+        raise MalformedRecord(f"`{PULL_REQUESTS_MERGED_BY}` is the group's alone; {resolved.defined_in} must not set it")
+    return str(resolved.value)
 
 
 def read_steward_preferences(steward_root: Path, member_uuid: str | None = None) -> StewardPreferences:
@@ -61,4 +66,5 @@ def read_steward_preferences(steward_root: Path, member_uuid: str | None = None)
     settings = read_group_settings(steward_root, options_with_the_stewards(steward_root))
     review = review_changes_and_assumptions_in(settings.configuration, member_uuid)
     share = share_restated_asks_in(settings.configuration, member_uuid)
-    return StewardPreferences(review, share, pull_requests_merged_by_in(settings.configuration), settings.unresolved)
+    merged_by = pull_requests_merged_by_in(settings.configuration, member_uuid)
+    return StewardPreferences(review, share, merged_by, settings.unresolved)

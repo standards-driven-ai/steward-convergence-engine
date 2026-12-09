@@ -13,6 +13,13 @@ def require_identifier(name: str, value: str) -> str:
     return value
 
 
+def require_request_uuid(value: str) -> str:
+    """A request's identifier as `steward-route open` mints it: a UUID, which names the request's side branch."""
+    if uuid_version(value) is None:
+        raise InvalidArgument(f"the request `{value}` is not a request's UUID")
+    return value
+
+
 def require_member_uuid(name: str, value: str) -> str:
     """A member_uuid: a version 4 UUID, as the kernel's member records hold it."""
     if uuid_version(value) != 4:

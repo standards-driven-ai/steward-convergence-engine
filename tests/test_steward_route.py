@@ -242,6 +242,16 @@ def test_a_requests_log_is_in_the_stewards_worktree_for_that_request(group_works
         assert git_output(worktree, "symbolic-ref", "--short", "HEAD").strip() == f"request-log/{request}"
 
 
+def test_a_request_that_is_not_a_uuid_is_refused_before_its_log_is_opened(group_workspace: Path, log: RoutingLog) -> None:
+    set_group_workspace(WORKSPACE)
+    with pytest.raises(InvalidArgument, match="is not a request's UUID"):
+        open_request_log("booking")
+    assert not (group_workspace / ".claude").exists()
+    with pytest.raises(InvalidArgument, match="is not a request's UUID"):
+        open_request(log, "booking", "Booking", [MEMBER], "here")
+    assert COMMITS == []
+
+
 def test_a_machine_naming_no_group_workspace_refuses_with_the_command_to_run(group_workspace: Path) -> None:
     with pytest.raises(MachineSettingMissing, match="engine-config machine set-group-workspace"):
         open_request_log("0190b8a0-0000-7000-9000-000000000001")

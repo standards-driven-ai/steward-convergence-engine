@@ -11,7 +11,7 @@ from typing import Any
 
 from convergence_engine_kernel.errors import InvalidArgument
 
-from steward_convergence_engine.identifiers import require_identifier, require_member_uuid, require_session_uuid
+from steward_convergence_engine.identifiers import require_identifier, require_member_uuid, require_request_uuid, require_session_uuid
 from steward_convergence_engine.record_commits import CommitRecords
 from steward_convergence_engine.routing.catalog import RoutableEngine, engines_producing, require_catalogued
 from steward_convergence_engine.routing.request_log import (
@@ -92,7 +92,7 @@ def _chosen(producers: list[RoutableEngine], engine: str, result_kind: str) -> R
 def open_request(log: RoutingLog, request: str, intent_summary: str, participant_member_uuids: list[str], conversation: str) -> str:
     """Open a request, minted by the caller so its log can be opened first: its first event. Returns the request."""
     require_steward_session(log)
-    require_identifier("request", request)
+    require_request_uuid(request)
     if not participant_member_uuids:
         raise InvalidArgument("a request has at least one participant (--participant member_uuid)")
     fields = {
