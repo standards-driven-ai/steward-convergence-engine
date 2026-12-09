@@ -6,7 +6,8 @@ record_schema_version: 1
 standing: active
 related_records:
   - {record_kind: decision, record_uuid: 29e6f2db-33d9-4508-9e56-23e8c99d4ec2, record_title: "Asks are separated from a conversation and routed one by one"}
-  - {record_kind: decision, record_uuid: 3ed2e137-d796-4ffe-ac6b-65b7203e211a, record_title: "The steward routes automatically; nobody carries work between sessions"}
+  - {record_kind: decision, record_uuid: 72ed89d3-23a7-4520-84d5-5ce9acd0ee91, record_title: "The steward routes automatically from the first and reports each route so it can be corrected"}
+  - {record_kind: decision, record_uuid: 0988de1e-4749-4114-9606-7d5e79c12124, record_title: "Every ask is stated back to the requester and confirmed before it is routed"}
   - {record_kind: decision, record_uuid: a47a0798-1299-4795-9e53-03f69b431de2, record_title: "Engines coordinate only through the steward, and read one another's context through the context tool"}
   - {record_kind: decision, record_uuid: 084cd483-12ee-4a30-a75a-f029fdc8ae5d, record_title: "Misroutes are recorded locally by default, and nothing is sent unless the group opts in"}
   - {record_kind: decision, record_uuid: db7b876a-1c84-4a06-a5e8-f419bf18d853, record_title: "Routing is checked against a corpus of expected routings and a second classifier, kept on evidence"}
@@ -24,7 +25,7 @@ How the steward turns a conversation into asks, routes each to the engine that p
 - An ask spanning more than one result kind is split into one ask per kind, ordered by what depends on what.
 - Parts of a request are never split across instances of one engine: an engine receives every part of a request it is responsible for, because the connected context matters. For now, an engine the steward invokes directly receives the entire request; this may change.
 - Each ask a member makes is restated as intent; this is mandatory. The request and its intent are recorded together and travel as a pair, so the full context is available. Each ask is then classified to one result kind and routed to the one engine whose manifest produces that kind.
-- Stating each ask back to the requester, in the requester's own words with no identifier or list term the requester did not use, is a configurable option. It is not fixed by default: it is a review preference the steward asks a new group or individual to set at initialization (`guideline:initialization-and-installs` § Bringing a Steward Online).
+- Each ask is stated back to the requester, in the requester's own words with no identifier or list term the requester did not use, and the steward waits for the requester to confirm it before routing it. This is always on and is not configurable.
 - A need an engine signals while it works becomes a new ask in the same conversation, linked to the ask it follows from, and is routed the same way. It is not restated: the engine framed it to the kernel's standard and checked it before sending (`guideline:messages-between-steward-and-engines` § The Message Queue). The engine keeps working.
 - A restated ask amends the earlier ask rather than replacing it: if one aspect of one part changes, every other part and every untouched aspect stands. It replaces the earlier ask only when the member says so.
 - Clarifying questions are about the need, never "kind X or kind Y". The steward helps a requester shape a request until it is clear; nobody needs training to use it.
@@ -34,12 +35,21 @@ How the steward turns a conversation into asks, routes each to the engine that p
 
 - The steward routes automatically from its first version. Nobody carries a brief, a path or a message from one session to another.
 - A member describing a need to the steward in their own words is a request, not carrying.
-- Until routing has proved reliable, the steward explains how it will route each ask before it starts the run, and the maintainer may approve, correct or intervene.
-- Once the steward is publicly released, it explains each route and starts the run without waiting for approval.
+- As it starts each run, the steward reports how it routed the ask: which ask, which result kind, which engine, and why. It does not wait for approval.
+- The member may correct a route that is off. Each correction is recorded as a misroute (§ Misroutes and What Is Sent), and the ask is routed again as corrected.
 - No provisional handler cards. The steward routes only to engines that publish a real manifest; an engine not yet on the kernel still carries one.
-- An ask no engine produces is brought to the maintainer: supply the result, change the ask, defer it, or bring a new engine online. The steward counts these by kind.
-- The maintainer monitors routing with clear visibility: every routing decision is a record, and the steward's interface shows it.
-- The steward is not released publicly until routing has proved reliable. What proves it is open (`backlog/public-release-condition.md`). This applies to the steward only; an engine is released and works without a steward.
+- An ask no engine produces is brought to the member: supply the result, change the ask, defer it, or bring a new engine online. The steward counts these by kind.
+- Routing is visible: every routing decision is a record in the request log, and the steward's interface shows it.
+
+## The Routing Tool
+
+The steward session makes each routing decision; `steward-route` (`task route -- …`) gathers what the decision needs and records it in the request log of the group workspace (`guideline:reception-and-the-request-log` § The Request Log). The group workspace is the one named when the steward was brought online (`guideline:initialization-and-installs` § Bringing a Steward Online), found through this machine's workspace directory.
+
+- **`catalog`** lists the engines this machine's engine catalog holds and the result kinds each produces, read with the kernel's `engine-catalog`. An engine reaches it through `engine-catalog read-engine` or `engine-catalog fetch`.
+- **`open`** opens a request: a `request-opened` event carrying the one-line intent summary, its participants and where its conversation is happening. It prints the request's identifier.
+- **`record`** records one routing decision for an ask: the ask in the member's words, the restated intent, the member's confirmation of it, the result kind it was classified to, the engine chosen, every engine that produces that kind, the reason, and a second classification when one was run. A result kind no catalogued engine produces is refused, so the steward brings the ask to the member (§ Routing Automatically); a decision without the member's confirmation is refused.
+- **`correct`** records a correction of a routing decision: the result kind and engine the member corrected it to, and why. It is the misroute record.
+- **`start-hint`** prints the command that starts the chosen engine's session for the request, with the environment `steward-messages environment` gives it.
 
 ## Checking Routing
 
@@ -49,7 +59,7 @@ How the steward turns a conversation into asks, routes each to the engine that p
 
 ## Misroutes and What Is Sent
 
-- The steward records misroutes locally by default: each ask that went to the wrong engine or bounced, with the classification, how the kind was confirmed, and where it ended up.
+- The steward records misroutes locally by default: each ask that went to the wrong engine, bounced or was corrected by the member, with the classification, how the kind was confirmed, and where it ended up.
 - It records merge-conflict bottlenecks locally by default (`guideline:merging-and-changes` § One Pull Request per Request per Repository).
 - It sends nothing anywhere by default.
 - When the steward meets routing challenges, such as a misroute rate above the group's setting, it may invite the group to share anonymous routing activity. Sharing starts only if the group opts in, in the workspace named at initialization.

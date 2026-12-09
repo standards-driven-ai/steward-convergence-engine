@@ -19,7 +19,7 @@ related_records:
 
 ## What
 
-The steward's options are read with the kernel's group configuration reader: `steward_convergence_engine.configuration.preferences` joins `registry:steward-configuration-options` (keys under `engines.steward`) to the kernel's options and resolves a member's review preferences. What is left is setup: the kernel's `engine-config setup` asks only the kernel's own first tier (`kernel_options()`), and runs in the group workspace, which holds no engine's option registry. So initialization cannot yet ask `review_changes_and_assumptions` or `restate_requests`, and a group sets them by editing `group-configuration.yaml` under `engines.steward`.
+The steward's options are read with the kernel's group configuration reader: `steward_convergence_engine.configuration.preferences` joins `registry:steward-configuration-options` (keys under `engines.steward`) to the kernel's options and resolves a member's review preferences. What is left is setup: the kernel's `engine-config setup` asks only the kernel's own first tier (`kernel_options()`), and runs in the group workspace, which holds no engine's option registry. So initialization cannot yet ask `review_changes_and_assumptions`, and a group sets it by editing `group-configuration.yaml` under `engines.steward`.
 
 ## Why It Matters
 
