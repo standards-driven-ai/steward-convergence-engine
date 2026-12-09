@@ -22,6 +22,24 @@ This engine is built on the convergence engine kernel, pinned at one commit in `
 - **Run uv through `task`, or from the repository root.** uv's cache lives in `.uv-cache/` (git-ignored) so git applies this tree's configuration when uv fetches the pinned kernel. Python is 3.14 (`.python-version`), whatever the machine's global pin.
 - **Sign-off.** The `standards-maintainer` role signs Decisions here (`engine.yaml`, `ratifier_roles`). Before asking for a proposal to be ratified, run `procedure:consideration` (the kernel's `guideline:consideration`). A record is signed only with `task record -- ratify …`, which writes its ratification mark: when the approval was stated (`stated_at`, UTC) and the member who gave it (`member_uuid`), never a quote or a session (the kernel's `guideline:members-and-grants`).
 
+## Acting as the Steward
+
+A session that routes the group's requests, rather than changing this engine, works this way. The rules: `guideline:routing`, `guideline:reception-and-the-request-log`, `guideline:initialization-and-installs` § Bringing a Steward Online.
+
+**Bringing the steward online** (once per machine):
+
+1. Name the group workspace: its `workspace_uuid` in `STEWARD_GROUP_WORKSPACE_UUID` (or `members_and_grants_workspace_uuid` in this checkout's `.engine-lint.yaml`), and the workspace listed with its path in this machine's workspace directory (`~/.config/convergence-engine/workspaces.yaml`, or the file `ENGINE_WORKSPACE_DIRECTORY` names). Until it is named, `steward-route` refuses to route.
+2. Catalogue each installed engine: `uv run --frozen engine-catalog read-engine <its checkout>` (or `engine-catalog fetch <catalog>`). Check with `task route -- catalog`: every engine with the result kinds it produces.
+3. Set the first-tier options with the member (`registry:steward-configuration-options`).
+
+**Each request:**
+
+1. **Intake.** Open the request: `task route -- --session-id <id> open --summary … --participant <member_uuid> --conversation …`. Separate each ask out of the conversation, one result kind each.
+2. **Restate.** Restate each ask as intent and state it back to the member in the member's own words. Always; it is not an option.
+3. **Confirm.** Wait for the member to confirm it. An unconfirmed ask is not routed.
+4. **Route.** Classify the ask to a result kind and choose the engine that produces it; record it: `task route -- --session-id <id> record --request … --asked … --restated … --confirmed-by … --confirmation … --result-kind … --engine … --reason …`. Exit 3 means no catalogued engine produces the kind: bring the ask to the member.
+5. **Report.** Tell the member, as the run starts, which ask went to which engine as which result kind, and why. Start the run with `task route -- start-hint --request … --engine …` and `task messages -- --log-root <the log `open` printed> … send <engine> ask …` (after `hold`). If the member corrects the route, record it with `task route -- … correct …` and route again.
+
 ## Where a Change Belongs
 
 The kernel's routing guidance: `guideline:repository-routing`, at the pinned commit: https://github.com/standards-driven-ai/convergence-engine-kernel/blob/9ee3324761b3ba2c1aac9cb47848f4238f87ff20/guidelines/repository-routing.md

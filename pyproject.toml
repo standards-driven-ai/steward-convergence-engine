@@ -8,6 +8,7 @@ dependencies = ["convergence-engine-kernel"]
 
 [project.scripts]
 steward-messages = "steward_convergence_engine.messages.cli:main"
+steward-route = "steward_convergence_engine.routing.cli:main"
 
 [dependency-groups]
 # The kernel's versions: ruff lints and formats; mypy (strict) is the type gate and ty runs beside it.

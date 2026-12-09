@@ -40,6 +40,11 @@ tasks:
     cmds:
       - uv run --frozen steward-messages {{.CLI_ARGS}}
 
+  route:
+    desc: "Route asks: the catalog, and requests, routing decisions and corrections in the request log (task route -- catalog|open|record|correct|start-hint …; task route -- --help)"
+    cmds:
+      - uv run --frozen steward-route {{.CLI_ARGS}}
+
   pre-commit:
     desc: Everything the pre-commit hook runs
     cmds:
