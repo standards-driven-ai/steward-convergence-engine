@@ -44,7 +44,9 @@ How the steward turns a conversation into asks, routes each to the engine that p
 
 ## The Routing Tool
 
-The steward session makes each routing decision; `steward-route` (`task route -- …`) gathers what the decision needs and records it in the request log of the group workspace (`guideline:reception-and-the-request-log` § The Request Log). The group workspace is the one named when the steward was brought online (`guideline:initialization-and-installs` § Bringing a Steward Online), found through this machine's workspace directory.
+The steward session makes each routing decision; `steward-route` (`task route -- …`) gathers what the decision needs and records it in the request log of the group workspace (`guideline:reception-and-the-request-log` § The Request Log). The group workspace is the one named when the steward was brought online (`guideline:initialization-and-installs` § Bringing a Steward Online), found through this machine's workspace directory. The steps of a session acting as the steward: `pattern:acting-as-the-steward`.
+
+- **`workspace set-group`** names the group workspace in the steward's machine setting (`steward.yaml`, beside this machine's workspace directory) by its `workspace_uuid`. Given the workspace's checkout, it reads the UUID from the checkout's `workspace.yaml` and lists the checkout in the machine's workspace directory when it is not there. **`workspace show`** prints the workspace named, where it was named, and its request log. `STEWARD_GROUP_WORKSPACE_UUID` overrides the setting for one session; with neither, `members_and_grants_workspace_uuid` in the steward checkout's `.engine-lint.yaml` names it.
 
 - **`catalog`** lists the engines this machine's engine catalog holds and the result kinds each produces, read with the kernel's `engine-catalog`. An engine reaches it through `engine-catalog read-engine` or `engine-catalog fetch`.
 - **`open`** opens a request: a `request-opened` event carrying the one-line intent summary, its participants and where its conversation is happening. It prints the request's identifier.

@@ -24,21 +24,7 @@ This engine is built on the convergence engine kernel, pinned at one commit in `
 
 ## Acting as the Steward
 
-A session that routes the group's requests, rather than changing this engine, works this way. The rules: `guideline:routing`, `guideline:reception-and-the-request-log`, `guideline:initialization-and-installs` § Bringing a Steward Online.
-
-**Bringing the steward online** (once per machine):
-
-1. Name the group workspace: its `workspace_uuid` in `STEWARD_GROUP_WORKSPACE_UUID` (or `members_and_grants_workspace_uuid` in this checkout's `.engine-lint.yaml`), and the workspace listed with its path in this machine's workspace directory (`~/.config/convergence-engine/workspaces.yaml`, or the file `ENGINE_WORKSPACE_DIRECTORY` names). Until it is named, `steward-route` refuses to route.
-2. Catalogue each installed engine: `uv run --frozen engine-catalog read-engine <its checkout>` (or `engine-catalog fetch <catalog>`). Check with `task route -- catalog`: every engine with the result kinds it produces.
-3. Set the first-tier options with the member (`registry:steward-configuration-options`).
-
-**Each request:**
-
-1. **Intake.** Open the request: `task route -- --session-id <id> open --summary … --participant <member_uuid> --conversation …`. Separate each ask out of the conversation, one result kind each.
-2. **Restate.** Restate each ask as intent and state it back to the member in the member's own words. Always; it is not an option.
-3. **Confirm.** Wait for the member to confirm it. An unconfirmed ask is not routed.
-4. **Route.** Classify the ask to a result kind and choose the engine that produces it; record it: `task route -- --session-id <id> record --request … --asked … --restated … --confirmed-by … --confirmation … --result-kind … --engine … --reason …`. Exit 3 means no catalogued engine produces the kind: bring the ask to the member.
-5. **Report.** Tell the member, as the run starts, which ask went to which engine as which result kind, and why. Start the run with `task route -- start-hint --request … --engine …` and `task messages -- --log-root <the log `open` printed> … send <engine> ask …` (after `hold`). If the member corrects the route, record it with `task route -- … correct …` and route again.
+A session that routes the group's requests, rather than changing this engine, follows `pattern:acting-as-the-steward` (`patterns/repeatable-procedure/acting-as-the-steward.md`).
 
 ## Where a Change Belongs
 
@@ -63,6 +49,7 @@ The kernel's routing guidance: `guideline:repository-routing`, at the pinned com
 | Identity and purpose | `engine.yaml` |
 | Decisions | `decisions/registry.md` |
 | Vocabularies (the kernel's are read at its pinned commit) | `registries/registry.md` |
+| Procedures and shapes | `patterns/registry.md` |
 | Open items | `backlog/` |
 | Record templates (copied from the kernel) | `templates/records/` |
 | Lint configuration | `.engine-lint.yaml` |

@@ -12,7 +12,7 @@ import yaml
 from convergence_engine_kernel.discovery import cache
 from convergence_engine_kernel.discovery.manifest import EngineManifest
 from convergence_engine_kernel.errors import InvalidArgument
-from convergence_engine_kernel.grants.workspaces import WORKSPACE_DIRECTORY_VARIABLE
+from convergence_engine_kernel.grants.workspaces import WORKSPACE_DIRECTORY_VARIABLE, read_workspace_directory
 from convergence_engine_kernel.messages.operations import QUEUE_VARIABLE, REQUEST_VARIABLE
 
 from steward_convergence_engine.routing import cli
@@ -21,8 +21,13 @@ from steward_convergence_engine.routing.group_workspace import (
     GROUP_WORKSPACE_VARIABLE,
     REQUEST_LOG_DIRECTORY,
     GroupWorkspaceUnnamed,
-    named_group_workspace_uuid,
+    NamedGroupWorkspace,
+    named_group_workspace,
+    register_workspace,
     request_log_root,
+    set_group_workspace,
+    steward_settings_file,
+    workspace_uuid_at,
 )
 from steward_convergence_engine.routing.operations import (
     Confirmation,
@@ -84,22 +89,34 @@ def git_outside_any_hook(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv(name)
 
 
+@pytest.fixture(autouse=True)
+def machine_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """This machine's workspace directory, and so the steward's machine setting beside it, kept inside the test."""
+    directory = tmp_path / "configuration" / "workspaces.yaml"
+    monkeypatch.setenv(WORKSPACE_DIRECTORY_VARIABLE, str(directory))
+    return directory
+
+
+def workspace_checkout(root: Path, workspace_uuid: str) -> Path:
+    root.mkdir()
+    git(root, "init", "-q", "-b", "main")
+    identity = {"workspace_uuid": workspace_uuid, "workspace_slug": "group-workspace", "workspace_name": "A group workspace"}
+    (root / "workspace.yaml").write_text(yaml.safe_dump(identity, sort_keys=False), encoding="utf-8")
+    git(root, "add", "workspace.yaml")
+    git(root, "-c", "user.name=test", "-c", "user.email=test@example.org", "commit", "-q", "-m", "identity")
+    return root
+
+
 def git(root: Path, *arguments: str) -> None:
     subprocess.run(["git", "-C", str(root), *arguments], check=True, capture_output=True)
 
 
 @pytest.fixture
-def group_workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    root = tmp_path / "group-workspace"
-    root.mkdir()
-    git(root, "init", "-q", "-b", "main")
-    identity = {"workspace_uuid": WORKSPACE, "workspace_slug": "group-workspace", "workspace_name": "A group workspace"}
-    (root / "workspace.yaml").write_text(yaml.safe_dump(identity, sort_keys=False), encoding="utf-8")
-    git(root, "add", "workspace.yaml")
-    git(root, "-c", "user.name=test", "-c", "user.email=test@example.org", "commit", "-q", "-m", "identity")
-    directory = tmp_path / "workspaces.yaml"
-    directory.write_text(yaml.safe_dump({"workspaces": [{"workspace_uuid": WORKSPACE, "path": str(root)}]}), encoding="utf-8")
-    monkeypatch.setenv(WORKSPACE_DIRECTORY_VARIABLE, str(directory))
+def group_workspace(tmp_path: Path, machine_directory: Path) -> Path:
+    root = workspace_checkout(tmp_path / "group-workspace", WORKSPACE)
+    machine_directory.parent.mkdir(parents=True, exist_ok=True)
+    listing = {"workspaces": [{"workspace_uuid": WORKSPACE, "path": str(root)}]}
+    machine_directory.write_text("# This machine's workspaces.\n" + yaml.safe_dump(listing), encoding="utf-8")
     return root
 
 
@@ -166,32 +183,88 @@ def test_an_empty_cache_lists_nothing(tmp_path: Path) -> None:
 # The group workspace
 
 
-def test_the_group_workspace_is_named_by_the_environment_when_lint_names_none(steward_root: Path) -> None:
-    assert named_group_workspace_uuid(steward_root, {GROUP_WORKSPACE_VARIABLE: WORKSPACE}) == WORKSPACE
+def test_the_machine_setting_names_the_group_workspace_without_any_environment(steward_root: Path, group_workspace: Path) -> None:
+    settings_file = set_group_workspace(WORKSPACE)
+    assert settings_file == steward_settings_file()
+    assert named_group_workspace(steward_root, {}) == NamedGroupWorkspace(WORKSPACE, str(settings_file))
+    assert request_log_root(steward_root, {}) == group_workspace / REQUEST_LOG_DIRECTORY
 
 
-def test_the_steward_checkouts_lint_configuration_names_it_first(steward_root: Path) -> None:
+def test_the_environment_overrides_the_machine_setting_and_the_lint_configuration_comes_last(
+    steward_root: Path, group_workspace: Path
+) -> None:
     (steward_root / ".engine-lint.yaml").write_text(f"members_and_grants_workspace_uuid: {OTHER_WORKSPACE}\n", encoding="utf-8")
-    assert named_group_workspace_uuid(steward_root, {GROUP_WORKSPACE_VARIABLE: WORKSPACE}) == OTHER_WORKSPACE
+    assert named_group_workspace(steward_root, {}).workspace_uuid == OTHER_WORKSPACE
+    set_group_workspace(WORKSPACE)
+    assert named_group_workspace(steward_root, {}).workspace_uuid == WORKSPACE
+    overridden = named_group_workspace(steward_root, {GROUP_WORKSPACE_VARIABLE: OTHER_WORKSPACE})
+    assert overridden == NamedGroupWorkspace(OTHER_WORKSPACE, GROUP_WORKSPACE_VARIABLE)
 
 
 def test_no_named_group_workspace_refuses_to_route(steward_root: Path) -> None:
     with pytest.raises(GroupWorkspaceUnnamed, match="does not route"):
-        named_group_workspace_uuid(steward_root, {})
+        named_group_workspace(steward_root, {})
 
 
 def test_a_name_that_is_not_a_workspace_uuid_is_refused(steward_root: Path) -> None:
     with pytest.raises(GroupWorkspaceUnnamed, match="not a workspace_uuid"):
-        named_group_workspace_uuid(steward_root, {GROUP_WORKSPACE_VARIABLE: "/some/path"})
-
-
-def test_the_request_log_is_in_the_named_workspace_found_through_the_machines_directory(steward_root: Path, group_workspace: Path) -> None:
-    assert request_log_root(steward_root, {GROUP_WORKSPACE_VARIABLE: WORKSPACE}) == group_workspace / REQUEST_LOG_DIRECTORY
+        named_group_workspace(steward_root, {GROUP_WORKSPACE_VARIABLE: "/some/path"})
+    with pytest.raises(InvalidArgument, match="not a workspace_uuid"):
+        set_group_workspace("/some/path")
 
 
 def test_a_workspace_missing_from_the_machines_directory_is_refused(steward_root: Path, group_workspace: Path) -> None:
     with pytest.raises(GroupWorkspaceUnnamed, match="cannot be found"):
         request_log_root(steward_root, {GROUP_WORKSPACE_VARIABLE: OTHER_WORKSPACE})
+    with pytest.raises(GroupWorkspaceUnnamed, match="not in this machine's workspace directory"):
+        set_group_workspace(OTHER_WORKSPACE)
+    assert not steward_settings_file().exists()
+
+
+def test_a_listed_workspace_whose_identity_is_not_on_its_default_branch_is_named_but_does_not_resolve(
+    tmp_path: Path, steward_root: Path, group_workspace: Path, machine_directory: Path
+) -> None:
+    unmerged = tmp_path / "unmerged"
+    unmerged.mkdir()
+    git(unmerged, "init", "-q", "-b", "main")
+    register_workspace(OTHER_WORKSPACE, unmerged)
+    set_group_workspace(OTHER_WORKSPACE)
+    assert named_group_workspace(steward_root, {}).workspace_uuid == OTHER_WORKSPACE
+    with pytest.raises(GroupWorkspaceUnnamed, match="cannot be found"):
+        request_log_root(steward_root, {})
+
+
+def test_registering_a_checkout_appends_it_and_keeps_the_directorys_comments(
+    tmp_path: Path, group_workspace: Path, machine_directory: Path
+) -> None:
+    other = workspace_checkout(tmp_path / "other-workspace", OTHER_WORKSPACE)
+    assert workspace_uuid_at(other) == OTHER_WORKSPACE
+    assert register_workspace(OTHER_WORKSPACE, other) is True
+    assert register_workspace(OTHER_WORKSPACE, other) is False
+    text = machine_directory.read_text(encoding="utf-8")
+    assert text.startswith("# This machine's workspaces.")
+    assert read_workspace_directory(machine_directory) == {WORKSPACE: group_workspace, OTHER_WORKSPACE: other}
+    with pytest.raises(InvalidArgument, match="is listed"):
+        register_workspace(OTHER_WORKSPACE, group_workspace)
+
+
+def test_registering_into_an_absent_directory_creates_it(tmp_path: Path, machine_directory: Path) -> None:
+    checkout = workspace_checkout(tmp_path / "w", WORKSPACE)
+    register_workspace(WORKSPACE, checkout)
+    assert read_workspace_directory(machine_directory) == {WORKSPACE: checkout}
+
+
+def test_a_checkout_without_a_workspace_identity_is_refused(tmp_path: Path) -> None:
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    git(plain, "init", "-q", "-b", "main")
+    (plain / "README.md").write_text("x\n", encoding="utf-8")
+    git(plain, "add", "README.md")
+    git(plain, "-c", "user.name=test", "-c", "user.email=test@example.org", "commit", "-q", "-m", "x")
+    with pytest.raises(InvalidArgument, match=r"no valid workspace\.yaml"):
+        workspace_uuid_at(plain)
+    with pytest.raises(InvalidArgument, match="not a git checkout"):
+        workspace_uuid_at(tmp_path)
 
 
 # Opening a request and recording routing
@@ -412,6 +485,20 @@ def test_the_command_line_exits_three_for_a_kind_no_engine_produces_and_two_when
     assert run([*record, "--result-kind", "use-case", "--confirmed-by", MEMBER, "--confirmation", "Yes"], environment) == 0
     assert run([*common, "open", "--summary", "B", "--participant", MEMBER, "--conversation", "here"], {}) == cli.EXIT_REFUSED
     assert "does not route" in capsys.readouterr().err
+
+
+def test_the_command_line_sets_and_shows_the_group_workspace_from_a_checkout(
+    tmp_path: Path, steward_root: Path, machine_directory: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    checkout = workspace_checkout(tmp_path / "group-workspace", WORKSPACE)
+    assert run(["--steward-root", str(steward_root), "workspace", "set-group", str(checkout)], {}) == 0
+    shown = capsys.readouterr().out
+    assert f"listed workspace {WORKSPACE}" in shown and f"request log: {checkout / REQUEST_LOG_DIRECTORY}" in shown
+    assert run(["--steward-root", str(steward_root), "workspace", "set-group", WORKSPACE], {}) == 0
+    assert "listed workspace" not in capsys.readouterr().out
+    assert run(["--steward-root", str(steward_root), "workspace", "show"], {}) == 0
+    assert f"named in {steward_settings_file()}" in capsys.readouterr().out
+    assert run(["--steward-root", str(steward_root), "workspace", "set-group", OTHER_WORKSPACE], {}) == cli.EXIT_REFUSED
 
 
 def test_the_catalog_says_so_when_nothing_is_catalogued(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

@@ -6,12 +6,14 @@ governed_dirs:
   - backlog
   - decisions
   - guidelines
+  - patterns
   - registries
 
 # Index registries list exactly the records of one kind in their directory.
 index_registries:
   decisions/registry.md: decision
   guidelines/registry.md: guideline
+  patterns/registry.md: pattern
   registries/registry.md: registry
 
 # Terms the professional has ruled out, checked in every scanned file except this one.
