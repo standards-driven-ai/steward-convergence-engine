@@ -43,7 +43,7 @@ def _parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("environment", help="print what an engine session for this request is started with")
     commands.add_parser("hold", help="take the hold of the request, raising its epoch when another session held it")
-    commands.add_parser("mail", help="print engines' unread messages: routable, to ask back, rejected, and any gap")
+    commands.add_parser("mail", help="print engines' unread messages: routable, to ask back, and rejected")
     for name, note in (("ack", "--note"), ("defer", "--reason")):
         command = commands.add_parser(name, help=f"acknowledge an engine's message as {'acted on' if name == 'ack' else 'deferred'}")
         command.add_argument("engine")

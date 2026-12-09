@@ -34,7 +34,7 @@ How the steward and an engine exchange messages: the queue and its files, delive
 - **Order within one stream only**, by the time-ordered UUID that names each message (the kernel's `guideline:engine-messages` § Where Messages Are Kept). Nothing is ordered across streams or across engines.
 - **A reply the sender needs is a message** that names the one it answers.
 - **Unreadable mail is rejected** by the tool, with a rejection the sender can see. It never becomes an obligation of the session.
-- **Loss is loud.** The steward's log shows every message not yet acknowledged and for how long.
+- **Loss is loud.** The steward's log shows every message not yet acknowledged and for how long. A message still to arrive by a later merge is not detected, and a later one may be acted on first (the kernel's `decision:2026-12-09-queue-files-are-named-by-their-own-uuid-so-merges-never-conflict` § Consequences; `backlog:queue-detects-a-message-still-to-arrive`).
 
 ## Waking a Session
 

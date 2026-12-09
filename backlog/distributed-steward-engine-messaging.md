@@ -47,7 +47,7 @@ The maintainer ruled on 2026-12-03 that the request log must work across hosts l
 1. **Logical addresses.** Callers name a request, an engine and a direction. No caller knows a path or a host.
 2. **Each party writes only its own side, and only adds.** A sender adds messages, a receiver adds acknowledgements, the log adds events. Nothing another party wrote is moved or edited, so any store that holds files can carry it without conflicts.
 3. **Self-contained messages.** Whatever a message references resolves through the transport or the git host, never a shared file system. An `ask` carries the request record's identifier and not its text, so a network transport must carry that record with the message or let the engine fetch it.
-4. **Sender-assigned identifiers and sequences.** Nothing depends on file times, directory order or clocks across hosts.
+4. **Sender-minted time-ordered UUIDs.** Nothing depends on file times or directory order; order within a stream follows each sender's clock through its messages' UUIDs (the kernel's `decision:2026-12-09-queue-files-are-named-by-their-own-uuid-so-merges-never-conflict`).
 5. **At least once, acted on once**, with effects whose identifiers derive from the message.
 6. **A holder with an epoch** in every steward message. One machine grants it with an exclusive file; across hosts it needs a store where exactly one writer wins.
 7. **The authentication field exists from the first message.** It stays empty on one machine, as the maintainer ruled on 2026-12-06, and is filled with the first transport that crosses machines (`backlog/message-authentication-across-machines.md`).
