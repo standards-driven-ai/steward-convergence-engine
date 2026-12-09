@@ -75,6 +75,16 @@ tasks:
     cmds:
       - uv run --frozen engine-signal {{.CLI_ARGS}}
 
+  review:
+    desc: "The review battery's tooling (task review -- scope|write-context|write-reviewers|…; task review -- --help)"
+    cmds:
+      - uv run --frozen engine-review {{.CLI_ARGS}}
+
+  measure:
+    desc: "Record an observed measure, or report all seven (task measure -- record intake|request|question|blind-readers …; task measure -- report)"
+    cmds:
+      - uv run --frozen engine-measure {{.CLI_ARGS}}
+
   harness:
     desc: "Install what a harness needs here (task harness -- install [--harness claude-code|opencode]; task harness -- --help)"
     cmds:
