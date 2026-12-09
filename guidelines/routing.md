@@ -47,16 +47,14 @@ How the steward turns a conversation into asks, routes each to the engine that p
 - The steward session makes each routing decision. `steward-route` gathers what the decision needs and records it; its commands, arguments and exit codes are `pattern:steward-route-commands`, and the steps a session takes with it are `pattern:acting-as-the-steward`.
 - It records only in the request log of the group workspace named when the steward was brought online (`guideline:initialization-and-installs` § Bringing a Steward Online), which this machine's kernel settings name (the kernel's `guideline:configuration` § This Machine's Settings). Nothing it writes lands in the steward's own repository: a group workspace that is, or holds, the steward's repository is refused.
 - Every decision, every ask no engine produces, every correction, and every run started or stopped is an event of a kind in `registry:request-log-event-kinds`, shaped as `pattern:request-log-event`, and committed as it is written (`guideline:reception-and-the-request-log` § The Request Log).
-- It routes only to an engine in this machine's engine catalog, and only for a result kind that engine produces. The catalog also gives each engine's bounds, what it will not do, and a correction may name the bound a misroute crossed. An engine reaches the catalog as the kernel's `guideline:finding-what-other-engines-provide` § Fetching Catalogs describes.
-- A result kind no catalogued engine produces is recorded as unproduced, and the ask is brought to the member (§ Routing Automatically).
-- A steward session is named by the UUID `open` mints for it, never by a harness's own session identifier (`guideline:reception-and-the-request-log` § The Request Log).
-- It starts, lists and stops the engines' sessions itself, through the session host, and reports the command to attach to each (`guideline:engine-sessions` § Running a Session).
+- It routes only to an engine in this machine's engine catalog, and only for a result kind that engine produces. The catalog also gives each engine's bounds, what it will not do, and a correction may name the bound a misroute crossed. An engine reaches the catalog when it is read from its checkout with `engine-catalog read-engine <checkout>`, or with a published list through `engine-catalog fetch` (the kernel's `guideline:finding-what-other-engines-provide` § Fetching Catalogs).
+- It starts, lists and stops the engines' sessions itself, through the session host, and reports the command to attach to each (`guideline:engine-sessions` § Running a Session). Only the session holding the request starts or stops one, as with every other write to it (`guideline:messages-between-steward-and-engines` § Holding a Request).
 
 ## Checking Routing
 
 - **A routing corpus.** The maintainer writes requests with the routing each should get. They become a test suite, run selectively when routing changes: the cases a change touches. The corpus is the maintainer's private material and lives in the maintainer's workspace.
 - **A second classifier, side by side.** Each ask is classified twice: by the intake session's model and by a closed-question service. Both results are logged. The second classifier is kept if it helps and dropped if it does not. Whether to run it, and how many classifiers run, is configurable.
-- **Disagreement asks.** When the classifications disagree, the steward asks the requester clarifying questions.
+- **Disagreement asks.** When the classifications disagree, the steward asks the requester clarifying questions before routing the ask.
 
 ## Misroutes and What Is Sent
 

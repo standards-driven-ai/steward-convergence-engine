@@ -26,7 +26,7 @@ The commands' arguments and output: `pattern:steward-route-commands`, and `guide
 ### Bringing the Steward Online (once per machine)
 
 1. **Name the group workspace.** `task config -- machine set-group-workspace <the group workspace's checkout>`, then `task config -- machine show` to see it resolve and the host UUID minted (the kernel's `guideline:configuration` § This Machine's Settings). Until it resolves, the steward does not route (`guideline:initialization-and-installs` § Bringing a Steward Online).
-2. **Catalogue each installed engine**, as the kernel's `guideline:finding-what-other-engines-provide` § Fetching Catalogs describes; `task route -- catalog` then lists every engine with the result kinds it produces.
+2. **Catalogue each installed engine**: `uv run --frozen engine-catalog read-engine <its checkout>`, or `engine-catalog fetch <a published list>` (the kernel's `guideline:finding-what-other-engines-provide` § Fetching Catalogs). `task route -- catalog` then lists every engine with the result kinds it produces and the bounds it states.
 3. **Set the first-tier options with the member** (`registry:steward-configuration-options`), including `share_restated_asks`.
 
 ### Each Request
@@ -37,6 +37,8 @@ The commands' arguments and output: `pattern:steward-route-commands`, and `guide
 4. **Record the route.** `task route -- --session-uuid … record --request … --asked … --restated … --result-kind … --engine … --reason …`, with `--second-kind … --second-classifier …` when a second classifier ran and `--confirmed-by … --confirmation …` when the member confirmed the restatement. Exit 3: no catalogued engine produces the kind; the ask is recorded as unproduced, and is brought to the member (`guideline:routing` § Routing Automatically).
 5. **Start the run.** `task messages -- --request … --session-uuid … hold`, `task messages -- --request … --session-uuid … send <engine> ask --ask … --body …`, then `task route -- --session-uuid … start --request … --engine …`, which starts the engine's session and prints the command to attach to it.
 6. **Report** the route to the member as the run starts, with the attach command (`guideline:routing` § Routing Automatically). If the member corrects it, record the correction with `task route -- --session-uuid … correct --request … --decision … --result-kind … --engine … --reason … --corrected-by …`, adding `--bound-crossed <bound_slug>` when the route crossed a bound the first engine states (`task route -- catalog` lists them), and route the ask again from step 4.
+
+**When a write cannot be committed.** A command that exits 2 with "written but not committed" has written its record and left it in the group workspace's working tree. Commit the path it names by hand in the group workspace (`git -C <group workspace> commit -m "Request log: …" -- <path>`), so that no record is left uncommitted (`guideline:reception-and-the-request-log` § The Request Log). Never run the command again: events are only ever added, so running it again would write a second event.
 
 ## Example
 
@@ -51,12 +53,16 @@ session 6b1e…b4f6: pass --session-uuid 6b1e…b4f6 to later commands
 The member's `share_restated_asks` is on, so the session tells them: "I take it you want diners to be able to reserve a table without calling." It does not wait. The second classifier also answers `use-case`, so nothing needs asking.
 
 ```console
-$ task route -- --session-uuid 6b1e…b4f6 record --request 0193…7d31 --asked "I want people to book a table online"     --restated "Diners can reserve a table without calling" --result-kind use-case --engine software-product     --reason "A new capability not yet specified: its use case comes first"     --second-kind use-case --second-classifier "closed-question service"
+$ task route -- --session-uuid 6b1e…b4f6 record --request 0193…7d31 --asked "I want people to book a table online" \
+    --restated "Diners can reserve a table without calling" --result-kind use-case --engine software-product \
+    --reason "A new capability not yet specified: its use case comes first" \
+    --second-kind use-case --second-classifier "closed-question service"
 routed ask 0193…9b47 (use-case) to software-product; engines producing it: software-product; decision 0193…6a02
 report it to the member: ask, result kind, engine, and why: A new capability not yet specified: its use case comes first
 $ task messages -- --request 0193…7d31 --session-uuid 6b1e…b4f6 hold
 holds request 0193…7d31 at epoch 1
-$ task messages -- --request 0193…7d31 --session-uuid 6b1e…b4f6 send software-product ask --ask 0193…9b47     --body "Diners can reserve a table without calling. Specify it as a use case."
+$ task messages -- --request 0193…7d31 --session-uuid 6b1e…b4f6 send software-product ask --ask 0193…9b47 \
+    --body "Diners can reserve a table without calling. Specify it as a use case."
 sent 0193…c210 (sequence 1)
 $ task route -- --session-uuid 6b1e…b4f6 start --request 0193…7d31 --engine software-product
 started software-product for request 0193…7d31 (run 0193…1b64); attach: tmux attach -t software-product-2f6a1c0b7d31
@@ -65,7 +71,8 @@ started software-product for request 0193…7d31 (run 0193…1b64); attach: tmux
 The member is told: "Booking a table online went to Software Product as a use case, since it is a new capability not yet specified. To watch it: tmux attach -t software-product-2f6a1c0b7d31." The member answers that the booking flow is already specified and only needs designing, so the session records the correction and routes the ask again from step 4, to `software-design` as a `technical-design`:
 
 ```console
-$ task route -- --session-uuid 6b1e…b4f6 correct --request 0193…7d31 --decision 0193…6a02     --result-kind technical-design --engine software-design --reason "Already specified; it needs a design" --corrected-by 4f1c…0001 \
+$ task route -- --session-uuid 6b1e…b4f6 correct --request 0193…7d31 --decision 0193…6a02 \
+    --result-kind technical-design --engine software-design --reason "Already specified; it needs a design" --corrected-by 4f1c…0001 \
     --bound-crossed no-system-design
 recorded correction 0193…e5a0 (a misroute)
 ```

@@ -23,6 +23,8 @@ from convergence_engine_kernel.machine_settings import (
 )
 from convergence_engine_kernel.messages.operations import QUEUE_VARIABLE, REQUEST_VARIABLE
 
+from steward_convergence_engine.messages.holders import NotTheHolder, take_hold
+from steward_convergence_engine.record_commits import commit_records
 from steward_convergence_engine.registries import STEWARD_ROOT
 from steward_convergence_engine.routing import cli
 from steward_convergence_engine.routing.catalog import RoutableEngine, engines_producing, routable_engines
@@ -36,7 +38,9 @@ from steward_convergence_engine.routing.engine_sessions import (
 from steward_convergence_engine.routing.group_workspace import (
     REQUEST_LOG_DIRECTORY,
     GroupWorkspaceInsideTheSteward,
+    GroupWorkspaceOffItsDefaultBranch,
     request_log_root,
+    require_on_default_branch,
     require_outside_the_steward,
 )
 from steward_convergence_engine.routing.operations import (
@@ -235,6 +239,24 @@ def test_an_empty_cache_lists_nothing(tmp_path: Path) -> None:
 def test_the_request_log_is_in_the_group_workspace_this_machine_acts_for(group_workspace: Path) -> None:
     set_group_workspace(WORKSPACE)
     assert request_log_root() == group_workspace.resolve() / REQUEST_LOG_DIRECTORY
+
+
+def test_a_group_workspace_checkout_off_its_default_branch_is_refused(group_workspace: Path) -> None:
+    set_group_workspace(WORKSPACE)
+    git(group_workspace, "checkout", "-q", "-b", "workspace/setup")
+    with pytest.raises(GroupWorkspaceOffItsDefaultBranch, match="has workspace/setup checked out, not its default branch main"):
+        request_log_root()
+    git(group_workspace, "checkout", "-q", "--detach")
+    with pytest.raises(GroupWorkspaceOffItsDefaultBranch, match="a detached HEAD"):
+        request_log_root()
+    git(group_workspace, "checkout", "-q", "main")
+    assert request_log_root() == group_workspace.resolve() / REQUEST_LOG_DIRECTORY
+
+
+def test_the_default_branch_is_read_without_its_remote_prefix(group_workspace: Path) -> None:
+    assert require_on_default_branch(group_workspace, "origin/main") == group_workspace
+    with pytest.raises(GroupWorkspaceOffItsDefaultBranch):
+        require_on_default_branch(group_workspace, "origin/trunk")
 
 
 def test_a_machine_naming_no_group_workspace_refuses_with_the_command_to_run(group_workspace: Path) -> None:
@@ -502,6 +524,32 @@ def test_the_command_line_refuses_a_malformed_event(catalog_cache: Path, group_w
 # Starting the engine's session
 
 
+def held_request(log: RoutingLog) -> str:
+    """A request opened and held by the log's session."""
+    request = open_request(log, "Booking", [MEMBER], "here")
+    take_hold(log.log_root, request, log.session_uuid, HOST, log.now, log.mint, record_commit)
+    return request
+
+
+def test_only_the_session_holding_the_request_starts_or_stops_its_engine_sessions(log: RoutingLog, engines: list[RoutableEngine]) -> None:
+    request = open_request(log, "Booking", [MEMBER], "here")
+    host = SessionHost()
+    with pytest.raises(NotTheHolder, match="take the hold"):
+        start_engine_session(log, engines, request, "software-product", "claude-code", host)
+    take_hold(log.log_root, request, SESSION, HOST, log.now, log.mint, record_commit)
+    start_engine_session(log, engines, request, "software-product", "claude-code", host)
+    successor = "4f1c2a9e-0000-4000-8000-0000000005e6"
+    take_hold(log.log_root, request, successor, HOST, log.now, log.mint, record_commit)
+    for act in (
+        lambda: start_engine_session(log, engines, request, "software-design", "claude-code", host),
+        lambda: stop_engine_session(log, request, "software-product", "Rerouted", host),
+    ):
+        with pytest.raises(NotTheHolder, match="epoch 2"):
+            act()
+    assert [command[1] for command in host.commands] == ["new-session"]
+    assert read_events(log.log_root, request)[-1].fields["event_kind"] == RUN_STARTED
+
+
 class SessionHost:
     """Stands in for the session host: records each command, prints what it is given, and refuses when told to."""
 
@@ -520,7 +568,7 @@ class SessionHost:
 def test_starting_runs_the_engine_in_its_checkout_with_the_requests_queue_and_records_the_run(
     log: RoutingLog, engines: list[RoutableEngine]
 ) -> None:
-    request = open_request(log, "Booking", [MEMBER], "here")
+    request = held_request(log)
     host = SessionHost()
     started = start_engine_session(log, engines, request, "software-product", "claude-code", host)
     [command] = host.commands
@@ -545,7 +593,7 @@ def test_starting_runs_the_engine_in_its_checkout_with_the_requests_queue_and_re
 def test_starting_refuses_an_unknown_or_remote_engine_a_harness_or_an_unopened_request(
     log: RoutingLog, engines: list[RoutableEngine]
 ) -> None:
-    request = open_request(log, "Booking", [MEMBER], "here")
+    request = held_request(log)
     host = SessionHost()
     with pytest.raises(InvalidArgument, match="not in this machine's engine catalog"):
         start_engine_session(log, engines, request, "writing", "claude-code", host)
@@ -560,7 +608,7 @@ def test_starting_refuses_an_unknown_or_remote_engine_a_harness_or_an_unopened_r
 
 
 def test_a_session_the_host_refuses_is_raised_and_no_run_is_recorded(log: RoutingLog, engines: list[RoutableEngine]) -> None:
-    request = open_request(log, "Booking", [MEMBER], "here")
+    request = held_request(log)
     with pytest.raises(SessionHostRefused, match="duplicate session"):
         start_engine_session(log, engines, request, "software-product", "claude-code", SessionHost("duplicate session"))
     assert len(read_events(log.log_root, request)) == 1
@@ -586,7 +634,7 @@ def test_no_running_host_lists_no_sessions_and_another_refusal_is_raised() -> No
 
 
 def test_stopping_kills_the_engines_session_and_records_why(log: RoutingLog, engines: list[RoutableEngine]) -> None:
-    request = open_request(log, "Booking", [MEMBER], "here")
+    request = held_request(log)
     host = SessionHost()
     start_engine_session(log, engines, request, "software-product", "claude-code", host)
     event_uuid = stop_engine_session(log, request, "software-product", "Rerouted to design", host)
@@ -601,7 +649,7 @@ def test_stopping_kills_the_engines_session_and_records_why(log: RoutingLog, eng
 
 
 def test_stopping_needs_a_run_of_that_engine_and_a_reason(log: RoutingLog, engines: list[RoutableEngine]) -> None:
-    request = open_request(log, "Booking", [MEMBER], "here")
+    request = held_request(log)
     host = SessionHost()
     with pytest.raises(InvalidArgument, match="no run of `software-product`"):
         stop_engine_session(log, request, "software-product", "why", host)
@@ -684,6 +732,10 @@ def test_the_command_line_opens_records_corrects_and_starts_committing_each_even
     assert run([*correct, "--bound-crossed", "no-such-bound"]) == cli.EXIT_REFUSED
     assert "states no bound `no-such-bound` (its bounds: no-system-design, no-code)" in capsys.readouterr().err
     assert run([*correct, "--bound-crossed", "no-system-design"]) == 0
+    assert run([*common, "start", "--request", request, "--engine", "software-design"]) == cli.EXIT_REFUSED
+    assert "take the hold" in capsys.readouterr().err
+    log_root = group_workspace / REQUEST_LOG_DIRECTORY
+    take_hold(log_root, request, common[-1], read_machine_settings().host_uuid or "", lambda: NOW, SHARED_MINT, commit_records)
     events = read_events(group_workspace / REQUEST_LOG_DIRECTORY, request)
     assert events[-1].fields["bound_crossed"] == "no-system-design"
     assert events[-1].fields["host_uuid"] == read_machine_settings().host_uuid
@@ -697,7 +749,7 @@ def test_the_command_line_opens_records_corrects_and_starts_committing_each_even
     assert run([*common, "stop", "--request", request, "--engine", "software-design", "--reason", "Done"]) == 0
     assert f"stopped software-design for request {request}" in capsys.readouterr().out
     assert len(list((group_workspace / REQUEST_LOG_DIRECTORY / "events" / request).iterdir())) == 5
-    assert int(git_output(group_workspace, "rev-list", "--count", "HEAD")) == commits_before + 5
+    assert int(git_output(group_workspace, "rev-list", "--count", "HEAD")) == commits_before + 6  # five events and the hold
     assert git_output(group_workspace, "status", "--porcelain") == ""
     assert git_output(group_workspace, "log", "-1", "--format=%s").strip() == f"Request log: run-stopped for request {request}"
     SESSION_HOST.printed = ""

@@ -6,7 +6,7 @@ record_schema_version: 1
 scope: repository
 standing: active
 pattern_type: data-shape
-related_paths: [src/steward_convergence_engine/routing/request_log.py, src/steward_convergence_engine/routing/operations.py]
+related_paths: [src/steward_convergence_engine/routing/request_log.py, src/steward_convergence_engine/routing/operations.py, src/steward_convergence_engine/routing/engine_sessions.py]
 related_records:
   - {record_kind: decision, record_uuid: cb9eed39-8f9c-4b21-947c-d1b2dbed7834, record_title: "The request log is a record of events in the group workspace, built to be shared across hosts"}
   - {record_kind: decision, record_uuid: 72ed89d3-23a7-4520-84d5-5ce9acd0ee91, record_title: "The steward routes automatically from the first and reports each route so it can be corrected"}
@@ -44,7 +44,7 @@ An event never holds a path, a process or terminal identifier, or a harness's ow
 | `routing-decision` | § A Classified Ask, then `engine` (the slug chosen) and `engines_producing_kind` (every catalogued engine producing the kind when it was routed) |
 | `unproduced-kind` | § A Classified Ask, and nothing more: no engine produced the kind, so the ask went to the member |
 | `routing-correction` | `ask`; `corrects_event_uuid` (the `routing-decision` corrected); `was` and `corrected_to`, each `{result_kind, engine}`; `reason`; `corrected_by_member_uuid`; `bound_crossed`, only when the correction names one: the slug of a bound the `was` engine states |
-| `run-started` | `engine`; `harness` (`claude-code` or `opencode`); `harness_command` (the command and flags, as a list); `session_host` (`tmux`) |
+| `run-started` | `engine`; `harness` (`claude-code` or `opencode`, the kernel's launch harnesses: `guideline:harness-support`); `harness_command` (the command and flags, as a list); `session_host` (`tmux`) |
 | `run-stopped` | `engine`; `reason`; `session_host` |
 
 ### A Classified Ask

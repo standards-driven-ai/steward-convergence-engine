@@ -6,7 +6,7 @@ record_schema_version: 1
 scope: repository
 standing: active
 pattern_type: interface
-related_paths: [src/steward_convergence_engine/routing/cli.py, src/steward_convergence_engine/routing/operations.py]
+related_paths: [src/steward_convergence_engine/routing/cli.py, src/steward_convergence_engine/routing/operations.py, src/steward_convergence_engine/routing/engine_sessions.py]
 related_records:
   - {record_kind: decision, record_uuid: 72ed89d3-23a7-4520-84d5-5ce9acd0ee91, record_title: "The steward routes automatically from the first and reports each route so it can be corrected"}
   - {record_kind: decision, record_uuid: cb9eed39-8f9c-4b21-947c-d1b2dbed7834, record_title: "The request log is a record of events in the group workspace, built to be shared across hosts"}
@@ -36,18 +36,18 @@ The command a steward session calls to route: `steward-route` (`task route -- �
 | `open` | `--summary` (one line), `--participant` (a `member_uuid`; repeated), `--conversation` | Writes and commits `request-opened` | the request's identifier, and the session's UUID to pass to later commands |
 | `record` | `--request`, `--ask` (when routed before), `--asked`, `--restated`, `--result-kind`, `--engine` (left out when no engine produces the kind), `--reason`; optionally `--confirmed-by` with `--confirmation`, and `--second-kind` with `--second-classifier`, each pair together | Writes and commits `routing-decision`; when no catalogued engine produces the kind, writes and commits `unproduced-kind` instead and exits 3 | the ask, the kind, the engine, the engines producing the kind and the decision's `event_uuid`, with the reminder to report the route |
 | `correct` | `--request`, `--decision` (the `event_uuid` corrected), `--result-kind`, `--engine`, `--reason`, `--corrected-by` (a `member_uuid`); optionally `--bound-crossed` (the slug of a bound the engine first routed to states, which the route crossed) | Writes and commits `routing-correction` | the correction's `event_uuid` |
-| `start` | `--request`, `--engine` (a catalogued engine with a local checkout), `--harness` (`claude-code`, the default, or `opencode`) | Starts the engine's session detached in tmux, in its checkout, with the request's queue in its environment (`steward-messages environment`), in auto mode; then writes and commits `run-started` | the run's `event_uuid` and the command that attaches to the session |
+| `start` | `--request`, `--engine` (a catalogued engine with a local checkout), `--harness` (`claude-code`, the default, or `opencode`: the kernel's launch harnesses, `guideline:harness-support`) | Requires the session to hold the request. Starts the engine's session detached in tmux, in its checkout, with the request's queue in its environment (`steward-messages environment`), in auto mode; then writes and commits `run-started` | the run's `event_uuid` and the command that attaches to the session |
 | `sessions` | `--request` | Asks the session host which of the request's engine sessions it is running | each engine, its session's name, whether a person is attached, and the command that attaches to it |
-| `stop` | `--request`, `--engine` (one with a run for the request), `--reason` | Stops the engine's session; then writes and commits `run-stopped` | the event's `event_uuid` |
+| `stop` | `--request`, `--engine` (one with a run for the request), `--reason` | Requires the session to hold the request. Stops the engine's session; then writes and commits `run-stopped` | the event's `event_uuid` |
 
-The group workspace a command records in is the one this machine's kernel settings name, set with `task config -- machine set-group-workspace <checkout or workspace_uuid>` and shown with `task config -- machine show` (the kernel's `guideline:configuration` § This Machine's Settings). A workspace that is, or holds, the steward's own repository is refused.
+The group workspace a command records in is the one this machine's kernel settings name, set with `task config -- machine set-group-workspace <checkout or workspace_uuid>` and shown with `task config -- machine show` (the kernel's `guideline:configuration` § This Machine's Settings). A workspace that is, or holds, the steward's own repository is refused, as is a checkout not on its default branch (`guideline:routing` § The Routing Tool; `guideline:reception-and-the-request-log` § The Request Log).
 
 ### Exit Codes
 
 | Code | Means |
 | --- | --- |
 | 0 | Done |
-| 2 | Refused: an argument, the request log, an event that cannot be committed, a command the session host refused, a group workspace or host UUID this machine's settings do not give, or a group workspace inside the steward's repository. The message says which, and for a missing setting the command to run |
+| 2 | Refused: an argument, the request log, a session that does not hold the request (`start`, `stop`), a group workspace checkout off its default branch, an event that cannot be committed, a command the session host refused, a group workspace or host UUID this machine's settings do not give, or a group workspace inside the steward's repository. The message says which, and for a missing setting the command to run |
 | 3 | No catalogued engine produces the result kind: the ask was recorded as `unproduced-kind` and goes to the member |
 
 ## Example

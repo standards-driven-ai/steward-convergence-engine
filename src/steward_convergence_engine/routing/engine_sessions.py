@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from convergence_engine_kernel.discovery.sources import is_remote
 from convergence_engine_kernel.errors import InvalidArgument, KernelError
 
+from steward_convergence_engine.messages.holders import require_holder
 from steward_convergence_engine.messages.steward_mail import StewardSession, engine_session_environment
 from steward_convergence_engine.routing.catalog import RoutableEngine, require_catalogued
 from steward_convergence_engine.routing.operations import RoutingLog, require_opened_request, require_steward_session, write_event
@@ -59,9 +60,11 @@ def start_engine_session(
     log: RoutingLog, engines: list[RoutableEngine], request: str, engine: str, harness: str, run_command: RunCommand
 ) -> StartedSession:
     """Start the engine's session for the request, detached, in its checkout, with the environment that lets it find the
-    request's message queue; record the run with its harness command. Returns the command that attaches to it."""
+    request's message queue; record the run with its harness command. Only the session holding the request starts one
+    (`decision:2026-12-03-one-steward-session-holds-a-request`). Returns the command that attaches to it."""
     require_steward_session(log)
     require_opened_request(log, request)
+    require_holder(log.log_root, request, log.session_uuid)
     found = require_catalogued(engines, engine)
     if is_remote(found.repository):
         raise InvalidArgument(
@@ -111,10 +114,11 @@ def list_engine_sessions(request: str, run_command: RunCommand) -> list[HostedSe
 
 
 def stop_engine_session(log: RoutingLog, request: str, engine: str, reason: str, run_command: RunCommand) -> str:
-    """Stop the engine's session for the request and record it. Refused when the request has no run of that engine.
-    Returns the event's UUID."""
+    """Stop the engine's session for the request and record it. Refused when the request has no run of that engine, or
+    the session does not hold the request. Returns the event's UUID."""
     require_steward_session(log)
     events = require_opened_request(log, request)
+    require_holder(log.log_root, request, log.session_uuid)
     if not any(fields["event_kind"] == RUN_STARTED and fields.get("engine") == engine for fields in events):
         raise InvalidArgument(f"request {request} has no run of `{engine}` to stop")
     if not reason.strip():

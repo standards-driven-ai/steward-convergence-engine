@@ -23,7 +23,7 @@ The steward's options are read with the kernel's group configuration reader: `st
 
 ## Why It Matters
 
-Until setup asks them, a member meets the steward's two first-tier choices only by reading the registry, and each stays at its default unless someone writes it in by hand: Changes and Assumptions are reviewed, and restatements are not shared. A member who would want to see each restatement, or not to review Changes and Assumptions, is never asked.
+Until setup asks them, a member meets the steward's two first-tier choices only by reading the registry, and each stays at its default unless someone writes it in by hand. A member who would want to see each restatement, or not to review Changes and Assumptions, is never asked.
 
 ## Context to Resume
 
