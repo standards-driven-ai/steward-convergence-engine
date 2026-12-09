@@ -7,6 +7,7 @@ scope: repository
 decided_on: $decided_on
 concerns: $concerns_yaml
 # Template guidance, never copied into a record: engine-record drops every line starting `#` here, and lint flags any left (TEMPLATE_GUIDANCE). Add a field below only when the record uses it.
+# decision_form: directive   only when no alternative was weighed: Options Considered then holds just the line `No alternative was weighed: this Decision records a directive.` Left out, the Decision is weighed and names at least two options (registry:decision-forms)
 # ratified: {member_uuid: <the member's member_uuid>, capability: ratify-decision, ratified_on: YYYY-MM-DD, source: "<the host review's address>"}   when a member signs, with the capability record-kinds.yaml names (signed_by); without it, a draft
 # ratified: {…, ratified_on: YYYY-MM-DD, stated_at: YYYY-MM-DDTHH:MM:SSZ}   when the member approved by stating it to an agent: no source, no words of the approval, and never a session
 # Each relationship is written on a later Decision only, as reference objects copied from the earlier record (decided no later than this one):
@@ -15,7 +16,10 @@ concerns: $concerns_yaml
 # extends: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   adds to it without changing it
 # retires: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   ends it with nothing in its place
 # carries_forward: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   keeps a reviser or extender of a superseded record in force
+# resolves_objections: [{record_kind: objection, record_uuid: <…>, record_title: "<…>"}]   each objection this Decision resolves, upheld or dismissed, with why in its Rationale
 # related_records: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   records cited without changing them
+# principles: [{record_kind: principle, record_uuid: <…>, record_title: "<…>"}]   the principles that ground it (artifact-types/registry.md § Decision)
+# principles_set_aside: [{record_kind: principle, record_uuid: <…>, record_title: "<…>"}]   the principles it sets aside (artifact-types/registry.md § Principle and Tension; TENSION_UNDECLARED)
 # related_paths: [docs/some-file.md]   repository paths
 ---
 
