@@ -39,20 +39,18 @@ How the steward turns a conversation into asks, routes each to the engine that p
 - As it starts each run, the steward reports how it routed the ask: which ask, which result kind, which engine, and why. It does not wait for approval.
 - The member may correct a route that is off. Each correction is recorded as a misroute (§ Misroutes and What Is Sent), and the ask is routed again as corrected.
 - No provisional handler cards. The steward routes only to engines that publish a real manifest; an engine not yet on the kernel still carries one.
-- An ask no engine produces is brought to the member: supply the result, change the ask, defer it, or bring a new engine online. The steward counts these by kind.
+- An ask no engine produces is brought to the member: supply the result, change the ask, defer it, or bring a new engine online. Each is recorded as an `unproduced-kind` event (`registry:request-log-event-kinds`), so the steward counts them by kind.
 - Routing is visible: every routing decision is a record in the request log, and the steward's interface shows it.
 
 ## The Routing Tool
 
-The steward session makes each routing decision; `steward-route` (`task route -- …`) gathers what the decision needs and records it in the request log of the group workspace (`guideline:reception-and-the-request-log` § The Request Log). The group workspace is the one named when the steward was brought online (`guideline:initialization-and-installs` § Bringing a Steward Online), found through this machine's workspace directory. The steps of a session acting as the steward: `pattern:acting-as-the-steward`.
-
-- **`workspace set-group`** names the group workspace in the steward's machine setting (`steward.yaml`, beside this machine's workspace directory) by its `workspace_uuid`. Given the workspace's checkout, it reads the UUID from the checkout's `workspace.yaml` and lists the checkout in the machine's workspace directory when it is not there. **`workspace show`** prints the workspace named, where it was named, and its request log. `STEWARD_GROUP_WORKSPACE_UUID` overrides the setting for one session; with neither, `members_and_grants_workspace_uuid` in the steward checkout's `.engine-lint.yaml` names it.
-
-- **`catalog`** lists the engines this machine's engine catalog holds and the result kinds each produces, read with the kernel's `engine-catalog`. An engine reaches it through `engine-catalog read-engine` or `engine-catalog fetch`.
-- **`open`** opens a request: a `request-opened` event carrying the one-line intent summary, its participants and where its conversation is happening. It prints the request's identifier.
-- **`record`** records one routing decision for an ask: the ask in the member's words, the restated intent, the member's confirmation of it when one was given, the result kind it was classified to, the engine chosen, every engine that produces that kind, the reason, and a second classification when one was run. A result kind no catalogued engine produces is refused, so the steward brings the ask to the member (§ Routing Automatically).
-- **`correct`** records a correction of a routing decision: the result kind and engine the member corrected it to, and why. It is the misroute record.
-- **`start-hint`** prints the command that starts the chosen engine's session for the request, with the environment `steward-messages environment` gives it.
+- The steward session makes each routing decision. `steward-route` gathers what the decision needs and records it; its commands, arguments and exit codes are `pattern:steward-route-commands`, and the steps a session takes with it are `pattern:acting-as-the-steward`.
+- It records only in the request log of the group workspace named when the steward was brought online (`guideline:initialization-and-installs` § Bringing a Steward Online), found through this machine's workspace directory. Nothing it writes lands in the steward's own repository: a group workspace that is, or holds, the steward's repository is refused.
+- Every decision, every ask no engine produces, every correction, and every run started or stopped is an event of a kind in `registry:request-log-event-kinds`, shaped as `pattern:request-log-event`, and committed as it is written (`guideline:reception-and-the-request-log` § The Request Log).
+- It routes only to an engine in this machine's engine catalog, and only for a result kind that engine produces. An engine reaches the catalog as the kernel's `guideline:finding-what-other-engines-provide` § Fetching Catalogs describes.
+- A result kind no catalogued engine produces is recorded as unproduced, and the ask is brought to the member (§ Routing Automatically).
+- A steward session is named by the UUID `open` mints for it, never by a harness's own session identifier (`guideline:reception-and-the-request-log` § The Request Log).
+- It starts, lists and stops the engines' sessions itself, through the session host, and reports the command to attach to each (`guideline:engine-sessions` § Running a Session).
 
 ## Checking Routing
 

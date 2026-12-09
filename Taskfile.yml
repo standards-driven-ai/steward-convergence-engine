@@ -36,12 +36,12 @@ tasks:
       - uv run --frozen pytest
 
   messages:
-    desc: "The steward's side of a request's message queue (task messages -- --log-root … --request … --session-id … hold|mail|ack|defer|send|ask-back|environment)"
+    desc: "The steward's side of a request's message queue (task messages -- --request … --session-uuid … hold|mail|ack|defer|send|ask-back|environment)"
     cmds:
       - uv run --frozen steward-messages {{.CLI_ARGS}}
 
   route:
-    desc: "Route asks: the catalog, and requests, routing decisions and corrections in the request log (task route -- catalog|open|record|correct|start-hint …; task route -- --help)"
+    desc: "Route asks: the catalog, and requests, routing decisions and corrections in the request log (task route -- workspace|catalog|open|record|correct|start …; task route -- --help)"
     cmds:
       - uv run --frozen steward-route {{.CLI_ARGS}}
 

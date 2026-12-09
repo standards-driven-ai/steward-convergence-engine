@@ -13,5 +13,6 @@ This engine's own closed vocabularies. The kernel's (terms, standings, backlog k
 | Registry | Title |
 | --- | --- |
 | `registry:ask-states` | Ask States |
+| `registry:request-log-event-kinds` | Request Log Event Kinds |
 | `registry:stall-tiers` | Stall Tiers |
 | `registry:steward-configuration-options` | Steward Configuration Options |

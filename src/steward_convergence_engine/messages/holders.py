@@ -15,7 +15,8 @@ import yaml
 from convergence_engine_kernel.atomic_files import create_atomically
 from convergence_engine_kernel.errors import InvalidArgument, KernelError
 
-from steward_convergence_engine.identifiers import require_identifier
+from steward_convergence_engine.identifiers import require_identifier, require_session_uuid
+from steward_convergence_engine.record_commits import CommitRecords
 
 HOLDERS = "holders"
 _EPOCH_NAME = re.compile(r"^(\d{6})\.yaml$")
@@ -28,7 +29,7 @@ class NotTheHolder(KernelError):
 @dataclass(frozen=True)
 class Holder:
     epoch: int
-    session_id: str
+    session_uuid: str
 
 
 def _directory(log_root: Path, request: str) -> Path:
@@ -44,40 +45,48 @@ def current_holder(log_root: Path, request: str) -> Holder | None:
     if not epochs:
         return None
     event = yaml.safe_load((directory / f"{epochs[-1]:06d}.yaml").read_text(encoding="utf-8"))
-    if not isinstance(event, dict) or not isinstance(event.get("session_id"), str):
+    if not isinstance(event, dict) or not isinstance(event.get("session_uuid"), str):
         raise InvalidArgument(f"the holder event for epoch {epochs[-1]} of request {request} cannot be read")
-    return Holder(epochs[-1], event["session_id"])
+    return Holder(epochs[-1], event["session_uuid"])
 
 
-def take_hold(log_root: Path, request: str, session_id: str, now: Callable[[], datetime.datetime], mint: Callable[[], str]) -> Holder:
-    """Make `session_id` the holder at the next epoch; a session already holding keeps its epoch."""
-    if not session_id.strip():
-        raise InvalidArgument("--session-id names the steward session taking the hold")
+def take_hold(
+    log_root: Path,
+    request: str,
+    session_uuid: str,
+    now: Callable[[], datetime.datetime],
+    mint: Callable[[], str],
+    commit: CommitRecords,
+) -> Holder:
+    """Make `session_uuid` the holder at the next epoch, committing the event; a session already holding keeps its epoch."""
+    require_session_uuid(session_uuid)
     held = current_holder(log_root, request)
-    if held is not None and held.session_id == session_id:
+    if held is not None and held.session_uuid == session_uuid:
         return held
     epoch = (held.epoch if held else 0) + 1
     event = {
         "holder_event_uuid": mint(),
         "request": request,
         "epoch": epoch,
-        "session_id": session_id,
-        "replaces_session_id": held.session_id if held else None,
+        "session_uuid": session_uuid,
+        "replaces_session_uuid": held.session_uuid if held else None,
         "taken_at": now().astimezone(datetime.UTC).isoformat().replace("+00:00", "Z"),
     }
     try:
-        create_atomically(_directory(log_root, request) / f"{epoch:06d}.yaml", yaml.safe_dump(event, sort_keys=False))
+        path = _directory(log_root, request) / f"{epoch:06d}.yaml"
+        create_atomically(path, yaml.safe_dump(event, sort_keys=False))
     except FileExistsError:
         raise NotTheHolder(f"another session took the hold of request {request} at epoch {epoch} first") from None
-    return Holder(epoch, session_id)
+    commit([path], f"Request log: holder epoch {epoch} for request {request}")
+    return Holder(epoch, session_uuid)
 
 
-def require_holder(log_root: Path, request: str, session_id: str) -> Holder:
-    """The hold, when `session_id` has it; refused when no session or another session holds the request."""
+def require_holder(log_root: Path, request: str, session_uuid: str) -> Holder:
+    """The hold, when `session_uuid` has it; refused when no session or another session holds the request."""
     held = current_holder(log_root, request)
     if held is None:
         raise NotTheHolder(f"no session holds request {request}; take the hold first")
-    if held.session_id != session_id:
+    if held.session_uuid != session_uuid:
         raise NotTheHolder(
             f"request {request} is held by another session at epoch {held.epoch}; this session was replaced and acts on it no more"
         )

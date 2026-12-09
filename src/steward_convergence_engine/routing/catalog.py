@@ -8,6 +8,7 @@ import sqlite3
 from dataclasses import dataclass
 
 from convergence_engine_kernel.discovery import cache
+from convergence_engine_kernel.errors import InvalidArgument
 
 RESULT_KIND = "result-kind"
 
@@ -38,3 +39,12 @@ def routable_engines(conn: sqlite3.Connection) -> list[RoutableEngine]:
 def engines_producing(engines: list[RoutableEngine], result_kind: str) -> list[RoutableEngine]:
     """The engines whose manifest lists the result kind."""
     return [engine for engine in engines if result_kind in engine.produced_result_kinds]
+
+
+def require_catalogued(engines: list[RoutableEngine], engine: str) -> RoutableEngine:
+    """The catalogued engine with the slug; refused, naming the catalogued engines, when there is none."""
+    found = next((candidate for candidate in engines if candidate.engine_slug == engine), None)
+    if found is None:
+        named = ", ".join(candidate.engine_slug for candidate in engines) or "none"
+        raise InvalidArgument(f"engine `{engine}` is not in this machine's engine catalog (catalogued: {named})")
+    return found

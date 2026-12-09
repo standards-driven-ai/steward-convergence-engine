@@ -10,6 +10,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+from convergence_engine_kernel.discovery import cache
 from convergence_engine_kernel.errors import KernelError
 from convergence_engine_kernel.identity import mint_time_ordered_uuid
 from convergence_engine_kernel.messages.operations import ACTED_ON, DEFERRED
@@ -23,15 +24,22 @@ from steward_convergence_engine.messages.steward_mail import (
     read_engine_mail,
     send_to_engine,
 )
+from steward_convergence_engine.record_commits import CommitRecords, commit_records
+from steward_convergence_engine.routing.catalog import require_catalogued, routable_engines
+from steward_convergence_engine.routing.group_workspace import request_log_root
 
 EXIT_REFUSED = 2
 
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="steward-messages", description="The steward's side of one request's message queue.")
-    parser.add_argument("--log-root", required=True, type=Path, help="the request log in the group workspace")
     parser.add_argument("--request", required=True, help="the request's identifier")
-    parser.add_argument("--session-id", default="", help="the steward session acting; it must hold the request to write")
+    parser.add_argument(
+        "--session-uuid", default="", help="the steward session acting, as steward-route open printed it; it must hold the request to write"
+    )
+    parser.add_argument(
+        "--cache", type=Path, default=None, help=f"the engine catalog cache that send checks (default: {cache.default_cache_path()})"
+    )
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("environment", help="print what an engine session for this request is started with")
     commands.add_parser("hold", help="take the hold of the request, raising its epoch when another session held it")
@@ -58,15 +66,17 @@ def main(
     argv: list[str] | None = None,
     now: Callable[[], datetime.datetime] = lambda: datetime.datetime.now(datetime.UTC),
     mint: Callable[[], str] = mint_time_ordered_uuid,
+    locate_log_root: Callable[[], Path] = request_log_root,
+    commit: CommitRecords = commit_records,
 ) -> int:
     arguments = _parser().parse_args(argv)
-    session = StewardSession(arguments.log_root.resolve(), arguments.request, arguments.session_id, now, mint)
     try:
+        session = StewardSession(locate_log_root(), arguments.request, arguments.session_uuid, now, mint, commit)
         if arguments.command == "environment":
             for name, value in engine_session_environment(session).items():
                 print(f"{name}={shlex.quote(value)}")
         elif arguments.command == "hold":
-            held = take_hold(session.log_root, session.request, session.session_id, now, mint)
+            held = take_hold(session.log_root, session.request, session.session_uuid, now, mint, commit)
             print(f"holds request {session.request} at epoch {held.epoch}")
         elif arguments.command == "mail":
             mail = read_engine_mail(session)
@@ -84,6 +94,7 @@ def main(
             outcome = ACTED_ON if arguments.command == "ack" else DEFERRED
             acknowledge(session, arguments.engine, arguments.message, outcome, arguments.note)
         elif arguments.command == "send":
+            require_catalogued(routable_engines(cache.open_cache(arguments.cache or cache.default_cache_path())), arguments.engine)
             sent = send_to_engine(session, arguments.engine, arguments.kind, arguments.body, arguments.ask, arguments.reply_to)
             print(f"sent {sent.message_uuid} (sequence {sent.sequence})")
         else:

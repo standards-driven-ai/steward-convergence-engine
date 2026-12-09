@@ -57,12 +57,12 @@ How the steward and an engine exchange messages: the queue and its files, delive
 
 ## The Steward's Tool
 
-`steward-messages` (`task messages -- …`) is the steward's side of one request's queue, kept with the request log in the group workspace (`--log-root`). Every command that writes requires the session to hold the request (`--session-id`), so a replaced session writes nothing.
+`steward-messages` (`task messages -- …`) is the steward's side of one request's queue, kept with the request log in the group workspace, which it finds as `steward-route` does (`guideline:routing` § The Routing Tool). Every command that writes requires the session to hold the request (`--session-uuid`, the steward session's UUID: `guideline:reception-and-the-request-log` § The Request Log), so a replaced session writes nothing, and each write is committed as it is made.
 
 - **`environment`** prints what an engine session for the request is started with: `STEWARD_MESSAGE_QUEUE`, the queue's address, and `STEWARD_REQUEST_ID`. The session host sets both for every engine session it starts; the kernel's `engine-signal` finds the queue from them.
 - **`hold`** takes the hold. Each new holder is an event `holders/{request}/{epoch}.yaml` in the request log, created by only one writer, which raises the epoch; a session already holding keeps its epoch.
 - **`mail`** lists engines' unread messages in each stream's order, rejects unreadable mail with an acknowledgement the engine sees, and reports a gap, holding later mail.
-- **`ack ENGINE MESSAGE --note`** and **`defer ENGINE MESSAGE --reason`** close a message. **`send ENGINE KIND --body`** sends one of the steward's kinds, carrying the epoch.
+- **`ack ENGINE MESSAGE --note`** and **`defer ENGINE MESSAGE --reason`** close a message. **`send ENGINE KIND --body`** sends one of the steward's kinds, carrying the epoch, only to an engine in this machine's engine catalog (`--cache`).
 - **A message whose `framing_check` is `failed` is not routed.** `ack` refuses it; **`ask-back ENGINE MESSAGE --question`** replies with a `question` naming it in `reply_to` and asking what it falls short on, then acknowledges it as not routed. A repeat finds the reply already sent and sends none.
 
 The tool reads and writes the queue through the kernel's transport, and takes the kinds each side sends from `registry:message-kinds` at the pinned kernel. The one part of the layout it reads itself is the list of engines with a stream for a request, which the kernel's transport does not offer.

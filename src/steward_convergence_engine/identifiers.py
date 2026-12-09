@@ -16,3 +16,12 @@ def require_member_uuid(name: str, value: str) -> str:
     if uuid_version(value) != 4:
         raise InvalidArgument(f"{name} `{value}` is not a member_uuid (a version 4 UUID)")
     return value
+
+
+def require_session_uuid(value: str) -> str:
+    """A steward session's identifier: the version 4 UUID `steward-route open` minted for it, never a harness's own."""
+    if uuid_version(value) != 4:
+        raise InvalidArgument(
+            f"--session-uuid `{value}` is not a steward session's UUID (a version 4 UUID, as steward-route open prints it)"
+        )
+    return value

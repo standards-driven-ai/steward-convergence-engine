@@ -3,14 +3,17 @@ and acknowledging engines' messages written by the kernel's engine-signal, sendi
 message that failed the framing check instead of routing it."""
 
 import datetime
+import hashlib
 import shutil
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
 import pytest
 import yaml
+from convergence_engine_kernel.discovery import cache
+from convergence_engine_kernel.discovery.manifest import EngineManifest
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter
 from convergence_engine_kernel.messages.compose import (
@@ -55,19 +58,36 @@ def minter() -> Callable[[], str]:
     return lambda: f"0190b8a0-0000-7000-9000-{next(counter):012d}"
 
 
+def sid(label: str) -> str:
+    """A steward session's UUID (version 4) for a label, the same each time."""
+    return f"4f1c2a9e-0000-4000-8000-{hashlib.sha256(label.encode()).hexdigest()[:12]}"
+
+
+COMMITS: list[tuple[list[Path], str]] = []
+
+
+def record_commit(paths: Sequence[Path], message: str) -> None:
+    COMMITS.append((list(paths), message))
+
+
+@pytest.fixture(autouse=True)
+def no_commits_carried_over() -> None:
+    COMMITS.clear()
+
+
 @pytest.fixture
 def log_root(tmp_path: Path) -> Path:
     shutil.copytree(FIXTURE_QUEUE, tmp_path / QUEUE)
     return tmp_path
 
 
-def session(log_root: Path, session_id: str = "steward-session-a") -> StewardSession:
-    return StewardSession(log_root, REQUEST, session_id, lambda: NOW, minter())
+def session(log_root: Path, label: str = "steward-session-a") -> StewardSession:
+    return StewardSession(log_root, REQUEST, sid(label), lambda: NOW, minter(), record_commit)
 
 
-def holding(log_root: Path, session_id: str = "steward-session-a") -> StewardSession:
-    take_hold(log_root, REQUEST, session_id, lambda: NOW, minter())
-    return session(log_root, session_id)
+def holding(log_root: Path, label: str = "steward-session-a") -> StewardSession:
+    take_hold(log_root, REQUEST, sid(label), lambda: NOW, minter(), record_commit)
+    return session(log_root, label)
 
 
 def header(text: str) -> dict[str, Any]:
@@ -98,24 +118,24 @@ def test_an_engine_session_is_given_the_queue_and_the_request(log_root: Path) ->
 
 def test_a_request_that_is_not_an_identifier_gets_no_environment(log_root: Path) -> None:
     with pytest.raises(InvalidArgument):
-        engine_session_environment(StewardSession(log_root, "../x", "s", lambda: NOW, minter()))
+        engine_session_environment(StewardSession(log_root, "../x", sid("s"), lambda: NOW, minter(), record_commit))
 
 
 # Holding a request
 
 
 def test_the_first_hold_is_epoch_one_and_holding_again_keeps_it(log_root: Path) -> None:
-    assert take_hold(log_root, REQUEST, "a", lambda: NOW, minter()).epoch == 1
-    assert take_hold(log_root, REQUEST, "a", lambda: NOW, minter()).epoch == 1
+    assert take_hold(log_root, REQUEST, sid("a"), lambda: NOW, minter(), record_commit).epoch == 1
+    assert take_hold(log_root, REQUEST, sid("a"), lambda: NOW, minter(), record_commit).epoch == 1
     assert current_holder(log_root, REQUEST) is not None
 
 
 def test_a_new_holder_raises_the_epoch_and_the_replaced_session_writes_nothing(log_root: Path) -> None:
     replaced = holding(log_root, "a")
-    take_hold(log_root, REQUEST, "b", lambda: NOW, minter())
-    assert require_holder(log_root, REQUEST, "b").epoch == 2
+    take_hold(log_root, REQUEST, sid("b"), lambda: NOW, minter(), record_commit)
+    assert require_holder(log_root, REQUEST, sid("b")).epoch == 2
     event = yaml.safe_load((log_root / "holders" / REQUEST / "000002.yaml").read_text())
-    assert event["replaces_session_id"] == "a" and event["taken_at"] == "2026-12-08T09:30:00Z"
+    assert event["replaces_session_uuid"] == sid("a") and event["taken_at"] == "2026-12-08T09:30:00Z"
     for write in (
         lambda: read_engine_mail(replaced),
         lambda: acknowledge(replaced, ENGINE, PASSED_READY, ACTED_ON, "integrated"),
@@ -138,7 +158,7 @@ def test_two_sessions_taking_the_hold_at_once_get_different_epochs(log_root: Pat
 
     def take(session_id: str) -> None:
         try:
-            results.append(take_hold(log_root, REQUEST, session_id, lambda: NOW, minter()).epoch)
+            results.append(take_hold(log_root, REQUEST, sid(session_id), lambda: NOW, minter(), record_commit).epoch)
         except NotTheHolder as error:
             results.append(str(error))
 
@@ -152,9 +172,34 @@ def test_two_sessions_taking_the_hold_at_once_get_different_epochs(log_root: Pat
     assert len(list((log_root / "holders" / REQUEST).iterdir())) == 1 + len(epochs)
 
 
-def test_a_blank_session_cannot_take_the_hold(log_root: Path) -> None:
-    with pytest.raises(InvalidArgument, match="--session-id"):
-        take_hold(log_root, REQUEST, " ", lambda: NOW, minter())
+@pytest.mark.parametrize("session_uuid", [" ", "steward-session-a", "0190b8a0-0000-7000-9000-000000000001"])
+def test_only_a_steward_session_uuid_can_take_the_hold(log_root: Path, session_uuid: str) -> None:
+    with pytest.raises(InvalidArgument, match="--session-uuid"):
+        take_hold(log_root, REQUEST, session_uuid, lambda: NOW, minter(), record_commit)
+    assert COMMITS == []
+
+
+def test_each_write_is_committed_as_it_is_made(log_root: Path) -> None:
+    steward = holding(log_root)
+    assert [([log_root / "holders" / REQUEST / "000001.yaml"], f"Request log: holder epoch 1 for request {REQUEST}")] == COMMITS
+    read_engine_mail(steward)
+    assert len(COMMITS) == 1
+    acknowledge(steward, ENGINE, PASSED_READY, ACTED_ON, "integrated")
+    send_to_engine(steward, ENGINE, "cancel", "Stop.")
+    ask_back(steward, ENGINE, FAILED_NEED, "Which page?")
+    queue_commits = COMMITS[1:]
+    assert all(paths == [log_root / QUEUE / REQUEST] for paths, _ in queue_commits)
+    messages = [message.removesuffix(f" for request {REQUEST}") for _, message in queue_commits]
+    assert messages[0] == f"Request log: {ENGINE} message {PASSED_READY} acted-on"
+    assert messages[1].startswith("Request log: cancel ") and messages[1].endswith(f" to {ENGINE}")
+    assert messages[2].startswith("Request log: question ")
+    assert messages[3] == f"Request log: {ENGINE} message {FAILED_NEED} asked back"
+
+
+def test_a_session_already_holding_commits_nothing_new(log_root: Path) -> None:
+    holding(log_root)
+    holding(log_root)
+    assert len(COMMITS) == 1
 
 
 # Reading engine-signal's messages
@@ -313,8 +358,37 @@ def test_engines_are_listed_from_the_request_directory_only(log_root: Path) -> N
 # The command line
 
 
+def catalog_with(log_root: Path, *slugs: str) -> Path:
+    path = log_root / "catalogs.sqlite"
+    conn = cache.open_cache(path)
+    for number, slug in enumerate(slugs, start=1):
+        found = EngineManifest(
+            str(log_root / slug), "a" * 40, f"4f1c2a9e-0000-4000-8000-{number:012d}", slug, slug, "Purpose", "0.1.0", (), (), ()
+        )
+        cache.store_direct_read(conn, found, NOW)
+    conn.close()
+    return path
+
+
 def run(log_root: Path, *argv: str) -> int:
-    return cli.main(["--log-root", str(log_root), "--request", REQUEST, "--session-id", "steward-session-a", *argv], lambda: NOW, minter())
+    common = ["--request", REQUEST, "--session-uuid", sid("steward-session-a"), "--cache", str(catalog_with(log_root, ENGINE))]
+    return cli.main([*common, *argv], lambda: NOW, minter(), lambda: log_root, record_commit)
+
+
+def test_the_command_line_sends_only_to_a_catalogued_engine(log_root: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert run(log_root, "hold") == 0
+    assert run(log_root, "send", "software-product", "cancel", "--body", "Stop.") == cli.EXIT_REFUSED
+    assert "not in this machine's engine catalog (catalogued: software-design)" in capsys.readouterr().err
+    assert not (log_root / QUEUE / REQUEST / "software-product").exists()
+    assert run(log_root, "send", ENGINE, "cancel", "--body", "Stop.") == 0
+    assert [header["kind"] for header in to_engine(log_root)] == ["cancel"]
+
+
+def test_the_command_line_refuses_a_session_without_its_uuid(log_root: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    argv = ["--request", REQUEST, "--session-uuid", "steward-session-a", "hold"]
+    assert cli.main(argv, lambda: NOW, minter(), lambda: log_root, record_commit) == cli.EXIT_REFUSED
+    assert "--session-uuid" in capsys.readouterr().err
+    assert COMMITS == []
 
 
 def test_the_command_line_holds_reads_asks_back_and_refuses_a_replaced_session(log_root: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -330,6 +404,6 @@ def test_the_command_line_holds_reads_asks_back_and_refuses_a_replaced_session(l
     capsys.readouterr()
     assert run(log_root, "mail") == 0
     assert "no unread messages" in capsys.readouterr().out
-    take_hold(log_root, REQUEST, "steward-session-b", lambda: NOW, minter())
+    take_hold(log_root, REQUEST, sid("steward-session-b"), lambda: NOW, minter(), record_commit)
     assert run(log_root, "send", ENGINE, "cancel", "--body", "Stop.") == cli.EXIT_REFUSED
     assert "epoch 2" in capsys.readouterr().err
