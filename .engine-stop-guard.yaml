@@ -1,0 +1,5 @@
+# The steward's own stop-guard conditions (the kernel's guideline:stop-guard § Conditions).
+conditions:
+  # A steward session may not end while a thread it noted is not yet recorded or closed (guideline:threads § The Stop Guard).
+  - condition_slug: noted-threads
+    callable: steward_convergence_engine.threads.guard:noted_threads

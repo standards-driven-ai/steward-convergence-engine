@@ -11,6 +11,7 @@ governed_by:
   - {record_kind: decision, record_uuid: 0b7cd3a2-ca59-4b76-b690-07fcf7348991, record_title: "The steward commits its operational records directly"}
   - {record_kind: decision, record_uuid: e332d8df-68d5-4a3f-992a-71a946addf8d, record_title: "The maintainer merges for now; after open source each engine may merge its own pull requests"}
   - {record_kind: decision, record_uuid: f8f77e32-0e6b-421a-b691-9f9e4dd0c02d, record_title: "The request log goes on a side branch per request, merged with the request's other pull requests"}
+  - {record_kind: decision, record_uuid: 88317a4a-07be-4db3-aef2-84cc84bbab28, record_title: "An agent that merges a pull request deletes its branch in the same command"}
 ---
 
 # Merging and Changes
@@ -64,3 +65,4 @@ How a request's work becomes pull requests, how engines' branches are integrated
 - **Until open source:** the maintainer merges every pull request, unless the group sets `other.pull_requests_merged_by` to `steward` (`registry:steward-configuration-options`; the group's alone, so a member's own setting is refused); then the steward merges a request's pull requests, its request log's among them, when it organizes their merge.
 - **After open source:** whether agents merge a pull request once it is ready is configurable per engine.
 - **At general availability:** merging by hand is not the default.
+- **An agent that merges a pull request deletes its branch in the same command:** `gh pr merge N --merge --delete-branch`, never a merge followed by a separate deletion.

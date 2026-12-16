@@ -47,3 +47,6 @@ This engine's Decisions: rulings on how its discipline is practised. What every 
 | `decision:2026-12-09-the-steward-routes-automatically-and-reports-each-route` | The steward routes automatically from the first and reports each route so it can be corrected |
 | `decision:2026-12-09-sharing-an-asks-restatement-is-an-option-that-never-holds-routing` | Sharing an ask's restatement with the member is an option, off by default, and never holds routing |
 | `decision:2026-12-09-the-request-log-goes-on-a-side-branch-per-request` | The request log goes on a side branch per request, merged with the request's other pull requests |
+| `decision:2026-12-15-a-steward-session-notes-every-thread-and-ends-only-once-each-is-recorded` | A steward session notes every ask and side idea as a thread, and ends only once each is recorded |
+| `decision:2026-12-15-a-steward-session-acts-only-as-the-steward` | A steward session acts only as the steward, and may look something up while no request is open |
+| `decision:2026-12-15-an-agent-that-merges-a-pull-request-deletes-its-branch-in-the-same-command` | An agent that merges a pull request deletes its branch in the same command |

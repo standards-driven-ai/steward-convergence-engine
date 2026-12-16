@@ -24,7 +24,7 @@ This engine is built on the convergence engine kernel, pinned at one commit in `
 
 ## Acting as the Steward
 
-A session that routes the group's requests, rather than changing this engine, follows `pattern:acting-as-the-steward` (`patterns/repeatable-procedure/acting-as-the-steward.md`).
+A session that routes the group's requests, rather than changing this engine, follows `pattern:acting-as-the-steward` (`patterns/repeatable-procedure/acting-as-the-steward.md`). It acts only as the steward (its § Acting Only as the Steward): it never edits, commits, ratifies or merges in another repository itself; while no request is open it may look something up, and once a request is mixed in it returns to steward mode. It notes every side ask or idea as a thread and ends no session with one only noted (`guideline:threads`).
 
 ## Where a Change Belongs
 

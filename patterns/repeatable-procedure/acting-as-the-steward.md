@@ -11,15 +11,25 @@ governed_by:
   - {record_kind: decision, record_uuid: 4e85d33c-1c21-4b49-b40f-9260b965ba5f, record_title: "Reception places every inbound message in a request before any session works on it"}
   - {record_kind: decision, record_uuid: 72ed89d3-23a7-4520-84d5-5ce9acd0ee91, record_title: "The steward routes automatically from the first and reports each route so it can be corrected"}
   - {record_kind: decision, record_uuid: c1ba09d4-a998-4924-b1e3-04196f434075, record_title: "Sharing an ask's restatement with the member is an option, off by default, and never holds routing"}
+  - {record_kind: decision, record_uuid: fcb43fc7-0496-4ea6-9b3b-365b91f2242c, record_title: "A steward session acts only as the steward, and may look something up while no request is open"}
+  - {record_kind: decision, record_uuid: 615545de-1635-4e89-a3e0-cb2f2edc7465, record_title: "A steward session notes every ask and side idea as a thread, and ends only once each is recorded"}
 ---
 
 # Acting as the Steward
 
 ## Applies To
 
-A session that routes a group's requests, rather than one that changes this engine: first bringing the steward online on a machine, then taking each request from intake to a reported route. The rules it applies are in `guideline:routing`, `guideline:reception-and-the-request-log` and `guideline:initialization-and-installs` § Bringing a Steward Online; this is the order of the steps and the commands for each, run from the steward's checkout.
+A session that routes a group's requests, rather than one that changes this engine, and acts only as the steward (§ Acting Only as the Steward): first bringing the steward online on a machine, then taking each request from intake to a reported route. The rules it applies are in `guideline:routing`, `guideline:reception-and-the-request-log` and `guideline:initialization-and-installs` § Bringing a Steward Online; this is the order of the steps and the commands for each, run from the steward's checkout.
 
 ## Shape
+
+### Acting Only as the Steward
+
+A steward session acts only as the steward: it receives, routes and tracks asks, and the session of the repository that owns each result does the work.
+
+- **What it never does itself:** edit, commit or ratify in another repository; merge there, unless the group has set `other.pull_requests_merged_by` to `steward` (`guideline:merging-and-changes` § Who Merges); or brief an agent outside the request log. Every ask, the kernel's and the standards repository's included, is opened, routed and tracked with `task route` and `task messages`.
+- **While no request is open**, it may look something up to answer the member, for example by reading a workspace, and changes nothing while doing so. A lookup is not an ask, and writes no event.
+- **Once a request is mixed in** (the member asks for something to be done, or a lookup turns into an ask), it returns to steward mode: the request is opened or placed (`guideline:reception-and-the-request-log` § Reception) and every step below applies.
 
 The commands' arguments and output: `pattern:steward-route-commands`, and `guideline:messages-between-steward-and-engines` § The Steward's Tool for `task messages`.
 
@@ -30,6 +40,8 @@ The commands' arguments and output: `pattern:steward-route-commands`, and `guide
 3. **Set the first-tier options with the member** (`registry:steward-configuration-options`), including `share_restated_asks`.
 
 ### Each Request
+
+Throughout, every ask or side idea that comes up beyond the request's goal is noted as a thread the moment it comes up, recorded before the session ends, and every reply ends with the open-threads count (`guideline:threads`).
 
 1. **Open the request.** `task route -- open --summary … --participant <member_uuid> --conversation …`. Keep the session UUID it prints and give it to every later command as `--session-uuid` (`guideline:reception-and-the-request-log` § The Request Log). Separate each ask out of the conversation (`guideline:routing` § Asks).
 2. **Restate** each ask as intent, and share the restatement only as the member's `share_restated_asks` says (`guideline:routing` § Asks).

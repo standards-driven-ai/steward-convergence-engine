@@ -61,6 +61,7 @@ from steward_convergence_engine.routing.request_log import (
     read_events,
 )
 from steward_convergence_engine.steward_root import STEWARD_ROOT
+from steward_convergence_engine.threads.ledger import STATE_AFTER
 
 WORKSPACE = "4f1c2a9e-0000-4000-8000-00000000beef"
 OTHER_WORKSPACE = "4f1c2a9e-0000-4000-8000-00000000cafe"
@@ -433,7 +434,8 @@ def test_a_correction_of_an_unknown_decision_or_to_the_same_route_is_refused(log
 
 
 def test_the_event_kinds_are_the_registrys() -> None:
-    assert event_kinds() == {REQUEST_OPENED, ROUTING_DECISION, ROUTING_CORRECTION, UNPRODUCED_KIND, RUN_STARTED, RUN_STOPPED}
+    routing_kinds = {REQUEST_OPENED, ROUTING_DECISION, ROUTING_CORRECTION, UNPRODUCED_KIND, RUN_STARTED, RUN_STOPPED}
+    assert event_kinds() == routing_kinds | set(STATE_AFTER)  # the thread kinds: tests/test_steward_threads.py
 
 
 def test_an_event_of_a_kind_outside_the_registry_is_refused(log: RoutingLog) -> None:

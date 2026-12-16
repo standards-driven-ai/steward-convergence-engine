@@ -6,7 +6,7 @@ record_schema_version: 2
 scope: repository
 standing: active
 pattern_type: data-shape
-related_paths: [src/steward_convergence_engine/routing/request_log.py, src/steward_convergence_engine/routing/operations.py, src/steward_convergence_engine/routing/engine_sessions.py]
+related_paths: [src/steward_convergence_engine/routing/request_log.py, src/steward_convergence_engine/threads/operations.py, src/steward_convergence_engine/routing/operations.py, src/steward_convergence_engine/routing/engine_sessions.py]
 governed_by:
   - {record_kind: decision, record_uuid: cb9eed39-8f9c-4b21-947c-d1b2dbed7834, record_title: "The request log is a record of events in the group workspace, built to be shared across hosts"}
   - {record_kind: decision, record_uuid: 72ed89d3-23a7-4520-84d5-5ce9acd0ee91, record_title: "The steward routes automatically from the first and reports each route so it can be corrected"}
@@ -16,7 +16,7 @@ governed_by:
 
 ## Applies To
 
-One event in a request's stream of the request log: a YAML file at `events/{request}/{event_uuid}.yaml` in the request log on the request's side branch, written once by `steward-route` and never edited, then read back by it and by anything that derives a request's state. The rules for the log: `guideline:reception-and-the-request-log` § The Request Log. A holder change is its own file under `holders/`, and messages and their acknowledgements are the message queue's (`guideline:messages-between-steward-and-engines`); neither takes this shape.
+One event in a request's stream of the request log: a YAML file at `events/{request}/{event_uuid}.yaml` in the request log on the request's side branch, written once by `steward-route` or `steward-threads` and never edited, then read back by them and by anything that derives a request's state. The rules for the log: `guideline:reception-and-the-request-log` § The Request Log. A holder change is its own file under `holders/`, and messages and their acknowledgements are the message queue's (`guideline:messages-between-steward-and-engines`); neither takes this shape.
 
 ## Shape
 
@@ -46,6 +46,10 @@ An event never holds a path, a process or terminal identifier, or a harness's ow
 | `routing-correction` | `ask`; `corrects_event_uuid` (the `routing-decision` corrected); `was` and `corrected_to`, each `{result_kind, engine}`; `reason`; `corrected_by_member_uuid` |
 | `run-started` | `engine`; `harness` (`claude-code` or `opencode`, the kernel's launch harnesses: `guideline:harness-support`); `harness_command` (the command and flags, as a list); `session_host` (`tmux`) |
 | `run-stopped` | `engine`; `reason`; `session_host` |
+| `thread-noted` | `thread` (a version 7 UUID, minted by `steward-threads note`); `line` (the thread, in one line); `context` (where it came up, so its context can be found) |
+| `thread-recorded` | `thread`; `recorded_as`: `{destination, identifier}`, with `repository` (a slug) only for a `backlog-item` (`registry:thread-destinations`) |
+| `thread-merged` | `thread`; `merged_in` (the pull request or commit that merged it) |
+| `thread-closed` | `thread`; `reason` |
 
 ### A Classified Ask
 
