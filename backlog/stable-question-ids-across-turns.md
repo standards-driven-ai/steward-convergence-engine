@@ -26,7 +26,7 @@ A question renumbered each turn ("Q1" one turn, "Q3" the next) cannot be answere
 
 ## Context to Resume
 
-- Where it came from: the maintainer's steward request of 2026-12-15 (request `01a27cc1-6a21-72aa-b14b-cdf3a0253245`); the dispatched sessions' briefs already ask for "a stable ID" on each question, but no tool mints or keeps one.
+- Where it came from: the maintainer's steward request of 2026-12-15 (request `01a27cc1-6a21-72aa-b14b-cdf3a0253245`); the steward's brief to the sessions it dispatched for that request already asks for a stable identifier on each question, but no tool mints or keeps one.
 - **Defined target:** a question is a record in the request log (an event kind such as `question-asked`, with `question-answered`), its identifier minted once by the tool, carried in every message that repeats it, and listed among the request's open questions and whom each waits on (`guideline:reception-and-the-request-log` § The Request Log names these as part of a request's entry). Each question states its context, its options and a recommendation, in that order, and fits in a few lines.
 - **Known gap meanwhile:** questions live in conversation text and in pull request bodies; their identifiers are typed by the session and can drift between turns.
 - **Related:** `guideline:channels-identity-and-presentation` (the light presentation standard for messages to members), `backlog:talking-with-the-steward-outside-a-terminal-session`.

@@ -25,11 +25,7 @@ A session that routes a group's requests, rather than one that changes this engi
 
 ### Acting Only as the Steward
 
-A steward session acts only as the steward: it receives, routes and tracks asks, and the session of the repository that owns each result does the work.
-
-- **What it never does itself:** edit, commit or ratify in another repository; merge there, unless the group has set `other.pull_requests_merged_by` to `steward` (`guideline:merging-and-changes` § Who Merges); or brief an agent outside the request log. Every ask, the kernel's and the standards repository's included, is opened, routed and tracked with `task route` and `task messages`.
-- **While no request is open**, it may look something up to answer the member, for example by reading a workspace, and changes nothing while doing so. A lookup is not an ask, and writes no event.
-- **Once a request is mixed in** (the member asks for something to be done, or a lookup turns into an ask), it returns to steward mode: the request is opened or placed (`guideline:reception-and-the-request-log` § Reception) and every step below applies.
+The session acts only as the steward, as `guideline:routing` § Acting Only as the Steward says: it may look something up while no request is open, and once a request is mixed in it follows the steps below.
 
 The commands' arguments and output: `pattern:steward-route-commands`, and `guideline:messages-between-steward-and-engines` § The Steward's Tool for `task messages`.
 

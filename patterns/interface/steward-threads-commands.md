@@ -23,7 +23,7 @@ The command a steward session calls to keep its threads: `steward-threads` (`tas
 
 | Flag | Holds |
 | --- | --- |
-| `--session-uuid` | The steward session writing: the version 4 UUID `steward-route open` printed. Required by `note`, `record`, `merged` and `close` |
+| `--session-uuid` | The steward session writing, as `pattern:steward-route-commands` § Global Flags gives it. Required by `note`, `record`, `merged` and `close` |
 
 ### Commands
 
@@ -38,7 +38,7 @@ The command a steward session calls to keep its threads: `steward-threads` (`tas
 | `hook claude-code-pre-compact` | the hook's input on stdin | Claude Code's PreCompact hook (`guideline:threads` § Before Compaction) | a `decision: block` with its reason, or the instructions for the summary, or nothing |
 | `hook claude-code-session-start` | the hook's input on stdin | Claude Code's SessionStart hook, matcher `compact` | `hookSpecificOutput.additionalContext` naming the steward sessions and open threads, or nothing |
 
-`note`, `record`, `merged` and `close` also bind the harness session to the steward session and the request log, in `.steward-threads/sessions/` of the steward's checkout (`guideline:threads` § The Stop Guard); `list` without `--request` and `count` read that binding, in the checkout and its worktrees. The harness session is `$CLAUDE_CODE_SESSION_ID`, or else `$OPENCODE_SESSION_ID`. The stop guard's condition, `noted-threads`, is `steward_convergence_engine.threads.guard:noted_threads`, declared in `.engine-stop-guard.yaml`.
+`note`, `record`, `merged` and `close` also bind the harness session to the steward session and the request log, in `.steward-threads/sessions/` of the steward's checkout (`guideline:threads` § The Stop Guard); `list` without `--request` and `count` read that binding, in the checkout and its worktrees. The harness session is `$CLAUDE_CODE_SESSION_ID`, or else `$OPENCODE_SESSION_ID`, the variables each harness sets for its shell commands (the kernel's `guideline:stop-guard` § Subagents). The hooks' input and output are Claude Code's (Hooks reference, Anthropic, https://code.claude.com/docs/en/hooks § PreCompact and § SessionStart, read 2026-12-15). The stop guard's condition, `noted-threads`, is `steward_convergence_engine.threads.guard:noted_threads`, declared in `.engine-stop-guard.yaml`.
 
 ### Exit Codes
 

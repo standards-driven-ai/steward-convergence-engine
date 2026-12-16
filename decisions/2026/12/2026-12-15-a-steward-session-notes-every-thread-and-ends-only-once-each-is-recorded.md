@@ -17,7 +17,7 @@ related_paths: [guidelines/threads.md, .engine-stop-guard.yaml, .claude/settings
 
 ## Challenge Statement
 
-While a steward session pushes a request's original goal through, many side ideas and further asks come up: from the member, from the steward's own reading, from engines' reports. Some are set down to be dealt with later and are then lost: the session ends, or its conversation is compacted into a summary that drops them, before anything durable records them. The maintainer has seen this happen across sessions. Nothing in the steward records an ask until it is routed, so an idea that is never routed leaves no trace. The kernel's stop guard (`decision:2026-12-02-a-stop-guard-blocks-a-session-that-still-owes-work`, ratified) already blocks a session that owes work, and lets an engine declare conditions of its own in `.engine-stop-guard.yaml`, but no condition knows of an idea that was raised and not recorded.
+While a steward session pushes a request's original goal through, many side ideas and further asks come up: from the member, from the steward's own reading, from engines' reports. Some are set down to be dealt with later and are then lost: the session ends, or its conversation is compacted into a summary that drops them, before anything durable records them. The maintainer raised this as a need in steward request `01a27cc1-6a21-72aa-b14b-cdf3a0253245`. Nothing in the steward records an ask until it is routed, so an idea that is never routed leaves no trace. The kernel's stop guard (`decision:2026-12-02-a-stop-guard-blocks-a-session-that-still-owes-work`, ratified) already blocks a session that owes work, and lets an engine declare conditions of its own in `.engine-stop-guard.yaml`, but no condition knows of an idea that was raised and not recorded.
 
 ## Decision
 
@@ -36,11 +36,11 @@ The aim is that nothing raised is lost, at a cost low enough that noting never w
 
 The request log is the right home because it already is the steward's durable record: committed as written, shared across hosts, read by every later session, and organized by request, which is where a thread's context lives. A ledger beside it would be a second store to keep in agreement with it, with its own commit and sharing rules. Since every inbound message is placed in a request before any session works on it (`decision:2026-12-03-reception-places-every-inbound-message`), every thread has a request to belong to.
 
-The guard is the kernel's, not a copy: its bounds, its subagent rule and its harness adapters already hold, and an engine condition is the extension point the kernel Decision made for exactly this. The binding is needed because the guard is given only the harness's session identifier, which the request log must never hold; kept on the machine and out of git, as the kernel keeps its own guard state, it carries that identifier and the paths of the request logs without either reaching the record.
+The guard is the kernel's, not a copy: its bounds, its subagent rule and its harness adapters already hold, and an engine condition is the extension point the kernel Decision made for exactly this. The binding is needed because a condition is given only the harness's session identifier (the kernel's `pattern:stop-guard-condition`), which the request log must never hold; kept on the machine and out of git, as the kernel keeps its own guard state (the kernel's `guideline:stop-guard` § What the Guard Remembers), it carries that identifier and the paths of the request logs without either reaching the record.
 
-Compaction differs from a stop in one way that decides the hook: an automatic compaction runs because the context is full, and refusing it could leave the session unable to continue, so it is never refused; what the hook can do there is shape the summary, which Claude Code allows through the hook's output (code.claude.com/docs/en/hooks § PreCompact, read 2026-12-15). A manual compaction is a choice, so refusing it once, while the context is still whole, costs one repeat at most.
+Compaction differs from a stop in one way that decides the hook: an automatic compaction can be the one Claude Code runs to recover at the context limit, where a refusal surfaces as an error, so it is never refused; what the hook can do there is shape the summary, which Claude Code allows through the hook's output (Hooks reference, Anthropic, https://code.claude.com/docs/en/hooks § PreCompact, read 2026-12-15). A manual compaction is a choice, so refusing it once, while the context is still whole, costs one repeat at most.
 
-**When to revisit:** when threads are found lost despite the guard (a session that never noted them); when the count in replies is found to be noise; when OpenCode gives a hook that can refuse or shape compaction; when a harness gives a subagent's shell its own identity; when the kernel offers a harness-neutral pre-compaction guard, which would replace the steward's own hook.
+**When to revisit:** when threads are found lost despite the guard (a session that never noted them); when the count in replies is found to be noise; when OpenCode is found to offer a hook that can refuse compaction (`backlog:threads-in-opencode-before-compaction`); when the kernel's `guideline:stop-guard` § Subagents records that a harness gives a subagent's shell its own identity; when the kernel offers a harness-neutral pre-compaction guard, which would replace the steward's own hook.
 
 ## Options Considered
 
@@ -86,15 +86,15 @@ Compaction differs from a stop in one way that decides the hook: an automatic co
 
 **Disadvantages**
 
-- An automatic compaction runs because the context is full; refusing it can stall the session, and Claude Code surfaces such a refusal as an error, so the guard would trap the session it is meant to protect.
+- An automatic compaction can be Claude Code's recovery at the context limit, where a refusal surfaces as an error (Hooks reference, Anthropic, https://code.claude.com/docs/en/hooks § PreCompact, read 2026-12-15), so the guard would trap the session it is meant to protect.
 
 ## Consequences
 
 - The steward has a new tool, `steward-threads` (`task threads`), four new request-log event kinds, and two registries, `registry:thread-states` and `registry:thread-destinations`.
-- `.engine-stop-guard.yaml` declares `noted-threads`; `.claude/settings.json` gains a PreCompact hook and a SessionStart hook with the `compact` matcher, which the kernel's installer keeps.
+- `.engine-stop-guard.yaml` declares `noted-threads`; `.claude/settings.json` gains a PreCompact hook and a SessionStart hook with the `compact` matcher, which the kernel's installer keeps (the kernel's `guideline:stop-guard` § Installing: other handlers are kept).
 - `pattern:acting-as-the-steward` notes threads as they come up and ends each reply with the count.
 - OpenCode has the guard but no compaction hook yet (`backlog:threads-in-opencode-before-compaction`).
-- A kernel change would serve every engine better: a harness-neutral pre-compaction check that asks the same conditions as the stop guard. It is passed to the kernel as a request, not made here.
+- A kernel change would serve every engine better: a harness-neutral pre-compaction check that asks the same conditions as the stop guard. It is passed on as a request note in this request's report to the steward, not made here.
 
 ## Authors and Contributors
 

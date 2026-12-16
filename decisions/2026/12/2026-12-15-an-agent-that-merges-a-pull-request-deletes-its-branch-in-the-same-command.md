@@ -19,13 +19,13 @@ When an agent merges a pull request and deletes its branch in a separate step, t
 
 ## Decision
 
-An agent that merges a pull request deletes its branch in the same command: `gh pr merge N --merge --delete-branch`. The rule: `guideline:merging-and-changes` § Who Merges.
+An agent that merges a pull request deletes its branch in the same command: `gh pr merge N --merge --delete-branch` for a merge commit, with `--rebase` or `--squash` in place of `--merge` where `guideline:merging-and-changes` § Squash Merging gives that method. The rule: `guideline:merging-and-changes` § Who Merges.
 
 ## Rationale
 
-Doing both in one command leaves no state between them in which the branch is merged but still present. `gh pr merge` deletes the local and remote branch after the merge when given `--delete-branch` (`gh pr merge --help`, gh 2.93.0, read 2026-12-15).
+Doing both in one command leaves no state between them in which the branch is merged but still present. `gh pr merge` deletes the local and remote branch after the merge when given `--delete-branch` (`gh pr merge --help`, gh 2.93.0, as read by the session that drafted this record).
 
-**When to revisit:** when a repository needs a merged branch kept, such as one a release is cut from; when squash merging is turned on for a repository, which changes the merge flag, not the deletion.
+**When to revisit:** when a repository needs a merged branch kept, such as one a release is cut from; when the rule is wanted in every engine, not only where this guideline applies (then it belongs to the kernel or the standards repository).
 
 ## Options Considered
 
@@ -37,21 +37,31 @@ Doing both in one command leaves no state between them in which the branch is me
 
 **Disadvantages**
 
-- A branch another pull request is stacked on is deleted with it; that pull request must be retargeted first.
+- A pull request based on the deleted branch has to be based elsewhere; what GitHub does with it is not checked here. TODO(verify)
 
-### Rely on the repository's setting to delete head branches automatically
+### Rely on a repository setting that deletes merged branches
 
 **Advantages**
 
-- Works whoever merges.
+- Works whoever merges, where a repository has such a setting turned on. TODO(verify): GitHub's setting and its default.
 
 **Disadvantages**
 
-- It is a per-repository setting that is easily left off, and is not under the agent's control.
+- A repository's setting is not under the merging agent's control, so the rule would hold only where someone turned it on.
+
+### Fix the merge method to a merge commit everywhere
+
+**Advantages**
+
+- One command to remember.
+
+**Disadvantages**
+
+- It contradicts `guideline:merging-and-changes` § Squash Merging, which allows a rebase with squash merging off and squashing where a group turns it on.
 
 ## Consequences
 
-- `guideline:merging-and-changes` § Who Merges states the command.
+- `guideline:merging-and-changes` § Who Merges states the command, with the method § Squash Merging gives.
 
 ## Authors and Contributors
 

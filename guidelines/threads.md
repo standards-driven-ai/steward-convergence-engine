@@ -10,7 +10,7 @@ governed_by:
 
 # Threads: No Ask or Side Idea Is Lost
 
-How a steward session keeps every ask and side idea that comes up while it pushes the original goal through, from the moment it is raised until something durable holds it. Read it before acting as the steward, and before changing the threads ledger, its guard or its hooks. Why: `decision:2026-12-15-a-steward-session-notes-every-thread-and-ends-only-once-each-is-recorded`. The commands: `pattern:steward-threads-commands`.
+Draft until `decision:2026-12-15-a-steward-session-notes-every-thread-and-ends-only-once-each-is-recorded` is ratified. How a steward session keeps every ask and side idea that comes up while it pushes the original goal through, from the moment it is raised until something durable holds it. Read it before acting as the steward, and before changing the threads ledger, its guard or its hooks. Why: `decision:2026-12-15-a-steward-session-notes-every-thread-and-ends-only-once-each-is-recorded`. The commands: `pattern:steward-threads-commands`.
 
 ## Noting a Thread
 
@@ -18,7 +18,7 @@ How a steward session keeps every ask and side idea that comes up while it pushe
 - The steward notes it **as soon as it comes up**, before answering anything else in the same reply: `task threads -- --session-uuid … note --request … --line … --context …`.
   - `--request` is the request whose conversation it came up in. A thread that comes up while no request is open opens one first (`guideline:reception-and-the-request-log` § Reception).
   - `--line` is the thread in one line, in the words of whoever raised it where they fit.
-  - `--context` points to where it came up (which message, file or pull request), so that a later reader can find what surrounded it.
+  - `--context` points to where it came up (which message, pull request, or file named by its repository and repository-relative path, never a path on this machine), so that a later reader can find what surrounded it.
 - Noting is cheap and never waits on a judgement. A thread the steward is unsure about is noted, then closed if it goes nowhere; it is never left unnoted.
 - The ledger is the request log: each thread and each move it makes is an event in the request where it was noted (`registry:request-log-event-kinds`, the fields: `pattern:request-log-event`), committed as it is written, so it outlives the session and any compaction.
 
@@ -33,7 +33,7 @@ How a steward session keeps every ask and side idea that comes up while it pushe
 | Work to do later, or an idea not yet ready | `backlog-item` | A backlog item in the repository that owns it, with its defined target, trigger and known gap (`task record -- new backlog`) |
 
 - "Enough context to resume" is the bar of a backlog item's Context to Resume: where it came from, the options already weighed, the constraints, and the open questions. A line and a pointer to a conversation that will be compacted is not enough.
-- A thread is **merged** (`task threads -- … merged`) when the work that holds it reaches its repository's default branch, and **closed** (`task threads -- … close --reason …`) when it goes no further: a duplicate, withdrawn, or overtaken. A thread moves only forward: noted, then recorded or closed; recorded, then merged or closed (`registry:thread-states`).
+- A thread is **merged** (`task threads -- … merged`) when the work that holds it reaches its repository's default branch: the steward session that organizes that merge marks it, and any later session that finds it merged with `task threads -- list --request …` does. It is **closed** (`task threads -- … close --reason …`) when it goes no further: a duplicate, withdrawn, or overtaken. A thread's later moves go in the request where it was noted; once that request's log has merged, the next write opens its side branch again from the default branch (`guideline:reception-and-the-request-log` § The Request Log). A thread moves only forward: noted, then recorded or closed; recorded, then merged or closed (`registry:thread-states`).
 
 ## The Stop Guard
 
@@ -45,9 +45,9 @@ How a steward session keeps every ask and side idea that comes up while it pushe
 
 ## Before Compaction
 
-- **Claude Code.** A PreCompact hook refuses a **manual** compaction once while any thread is only noted, so the threads are recorded while their context is whole; compacting again without a change goes ahead. It never refuses an automatic compaction, which runs because the context is full. Whenever it does not refuse, it tells the summary to keep every ask or idea not yet noted, the steward session UUIDs, and each open thread. After compaction, a SessionStart hook with the `compact` matcher gives the session back its steward session UUIDs and open threads. Both hooks are committed in `.claude/settings.json` beside the kernel's, which keeps them (the kernel's `guideline:stop-guard` § Installing).
+- **Claude Code.** A PreCompact hook refuses a **manual** compaction once while any thread is only noted, so the threads are recorded while their context is whole; compacting again without a change goes ahead. It never refuses an automatic compaction, which can be the one Claude Code runs to recover at the context limit (Hooks reference, Anthropic, https://code.claude.com/docs/en/hooks § PreCompact and § SessionStart, read 2026-12-15). Whenever it does not refuse, it tells the summary to keep every ask or idea not yet noted, the steward session UUIDs, and each open thread. After compaction, a SessionStart hook with the `compact` matcher gives the session back its steward session UUIDs and open threads. Both hooks are committed in `.claude/settings.json` beside the kernel's, which keeps them (the kernel's `guideline:stop-guard` § Installing).
 - **OpenCode.** No hook yet; the stop guard still holds the session (`backlog:threads-in-opencode-before-compaction`).
 
 ## The Open-Threads Count
 
-- Every steward reply to a member ends with one line from `task threads -- count`: `Open threads: N (M only noted)`, where open means noted or recorded and not yet merged or closed. A member sees at a glance that nothing has been set down.
+- Every steward reply to a member ends with the line `task threads -- count` prints (`pattern:steward-threads-commands` § Commands), where open means noted or recorded and not yet merged or closed. It is part of the reply's presentation (`guideline:channels-identity-and-presentation` § Presenting Messages to Members); how a spoken channel renders it is not yet settled.

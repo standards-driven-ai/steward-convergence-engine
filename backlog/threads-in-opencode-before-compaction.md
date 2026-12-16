@@ -8,7 +8,7 @@ backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-15
 discovered_by: "The maintainer's steward request of 2026-12-15"
-trigger: "When a steward session runs in OpenCode, or OpenCode documents a hook that can refuse or shape compaction"
+trigger: "When a steward session runs in OpenCode, or OpenCode is found to offer a hook that can refuse compaction"
 concerns: [guardrails]
 related_records:
   - {record_kind: decision, record_uuid: 615545de-1635-4e89-a3e0-cb2f2edc7465, record_title: "A steward session notes every ask and side idea as a thread, and ends only once each is recorded"}
@@ -27,7 +27,7 @@ A thread noted in OpenCode is never lost (it is in the request log), but its con
 ## Context to Resume
 
 - Where it came from: building `decision:2026-12-15-a-steward-session-notes-every-thread-and-ends-only-once-each-is-recorded`.
-- The kernel's reading (its `guideline:stop-guard` § Compaction): `experimental.session.compacting` belongs to OpenCode's earlier plugin interface, and the current interface's `compaction` hook only shapes the summary. Not verified here against OpenCode's current source.
+- The kernel's reading (its `guideline:stop-guard` § Compaction): `experimental.session.compacting` belongs to OpenCode's earlier plugin interface, and the current interface's `compaction` hook only shapes the summary. Not verified here against OpenCode's current source. TODO(verify)
 - **Defined target:** an OpenCode plugin of the steward's that, on compaction, adds the summary instructions `steward-threads hook claude-code-pre-compact` prints today, through a harness-neutral `steward-threads` hook; or, better, a harness-neutral pre-compaction check in the kernel that asks the stop guard's conditions, which this engine would then use for both harnesses.
 - **Known gap meanwhile:** in OpenCode, threads are held only by the stop guard.
 

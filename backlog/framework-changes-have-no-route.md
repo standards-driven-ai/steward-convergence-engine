@@ -18,7 +18,7 @@ related_records:
 
 ## What
 
-`steward-route record` has no route for an ask whose result is a change owned by the kernel or another framework repository. Classified to the result kind `repository-change`, it is recorded as `unproduced-kind` and exits 3, since no catalogued engine produces that kind, although `guideline:routing` § A Change Needed in Another Repository says the steward passes such a change on to where it belongs.
+`steward-route record` has no route for an ask whose result is a change owned by the kernel or another framework repository. Classified to the result kind `repository-change`, it is recorded as `unproduced-kind` and exits 3 (`pattern:steward-route-commands` § Exit Codes), since no catalogued engine produces that kind, although `guideline:routing` § A Change Needed in Another Repository says the steward passes such a change on to where it belongs.
 
 ## Why It Matters
 

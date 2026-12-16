@@ -42,4 +42,4 @@ How every inbound message from a person is placed in a request, and how the requ
 - A request's entry carries what placing a message needs: a one-line intent summary, its participants, where its conversation is already happening, its open questions and whom each waits on.
 - Every event names the host and session that wrote it by identifier, never by path.
 - **A steward session's identifier is its `session_uuid`**: a version 4 UUID that `steward-route open` mints and prints, which every later command of that session is given.
-- The kinds of event in a request's stream are `registry:request-log-event-kinds`, and their fields `pattern:request-log-event`; `steward-route` writes them (`guideline:routing` § The Routing Tool).
+- The kinds of event in a request's stream are `registry:request-log-event-kinds`, and their fields `pattern:request-log-event`; `steward-route` writes them (`guideline:routing` § The Routing Tool), and `steward-threads` writes the thread kinds (`guideline:threads`).

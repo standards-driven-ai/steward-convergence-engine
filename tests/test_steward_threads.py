@@ -196,6 +196,9 @@ def test_a_thread_moves_only_forward(log: RoutingLog) -> None:
     record_thread(log, REQUEST, first, holder)
     with pytest.raises(InvalidArgument, match="only a thread noted can take thread-recorded"):
         record_thread(log, REQUEST, first, holder)
+    for merged_in, message in (("", "--merged-in is empty"), ("PR 7\nand more", "--merged-in is one line")):
+        with pytest.raises(InvalidArgument, match=message):
+            merge_thread(log, REQUEST, first, merged_in)
     merge_thread(log, REQUEST, first, "https://example.org/pull/7")
     with pytest.raises(InvalidArgument, match="is merged"):
         close_thread(log, REQUEST, first, "late")

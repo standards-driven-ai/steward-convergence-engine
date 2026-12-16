@@ -28,7 +28,7 @@ OPEN_STATES = (NOTED, RECORDED)
 
 @dataclass(frozen=True, slots=True)
 class Thread:
-    thread: str
+    thread_uuid: str
     request: str
     line: str
     context: str

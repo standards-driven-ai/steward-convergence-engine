@@ -53,14 +53,14 @@ def session_threads(root: Path, harness_session: str) -> SessionThreads:
 def record_command(thread: Thread) -> str:
     """The command that records a noted thread, with what the session fills in."""
     return (
-        f"`task threads -- --session-uuid {thread.noted_by_session_uuid} record --request {thread.request} --thread {thread.thread} "
+        f"`task threads -- --session-uuid {thread.noted_by_session_uuid} record --request {thread.request} --thread {thread.thread_uuid} "
         "--as <backlog-item|request|ask> --identifier <its slug, UUID or ask> [--repository <slug>]`"
     )
 
 
 def close_command(thread: Thread) -> str:
     return (
-        f"`task threads -- --session-uuid {thread.noted_by_session_uuid} close --request {thread.request} --thread {thread.thread} "
+        f"`task threads -- --session-uuid {thread.noted_by_session_uuid} close --request {thread.request} --thread {thread.thread_uuid} "
         "--reason <why it goes no further>`"
     )
 
@@ -68,8 +68,8 @@ def close_command(thread: Thread) -> str:
 def thread_obligation(thread: Thread) -> Obligation:
     """A thread only noted, owed until something that another session can resume from holds it. Pure."""
     return Obligation(
-        obligation_key=f"thread:{thread.thread}",
-        summary=f"thread {thread.thread} (request {thread.request}) is only noted: {thread.line} [context: {thread.context}]",
+        obligation_key=f"thread:{thread.thread_uuid}",
+        summary=f"thread {thread.thread_uuid} (request {thread.request}) is only noted: {thread.line} [context: {thread.context}]",
         next_action=f"record it with enough context for another session to resume it, then {record_command(thread)}; "
         f"or, if it goes no further, {close_command(thread)}",
         actionable=True,
@@ -83,13 +83,13 @@ def noted_threads(root: Path, session_id: str) -> list[Obligation]:
 
 def threads_fingerprint(threads: Sequence[Thread]) -> str:
     """One value that changes whenever the set of threads only noted changes. Pure."""
-    keys = sorted(thread.thread for thread in only_noted(threads))
+    keys = sorted(thread.thread_uuid for thread in only_noted(threads))
     return hashlib.sha256("\n".join(keys).encode("utf-8")).hexdigest()
 
 
 def threads_listing(threads: Sequence[Thread]) -> str:
     """The open threads, one per line, each with its state, request and context. Pure."""
     return "\n".join(
-        f"- {thread.state}: {thread.line} (thread {thread.thread}, request {thread.request}; context: {thread.context})"
+        f"- {thread.state}: {thread.line} (thread {thread.thread_uuid}, request {thread.request}; context: {thread.context})"
         for thread in open_threads(threads)
     )
