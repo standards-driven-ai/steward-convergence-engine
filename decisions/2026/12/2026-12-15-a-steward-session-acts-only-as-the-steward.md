@@ -20,7 +20,7 @@ The maintainer's review of the 2026-12-09 launch session, recorded in the backlo
 
 ## Decision
 
-- A steward session acts only as the steward. It never edits, commits or ratifies another repository's own content, never merges there unless the group has set the steward to merge, and never briefs an agent outside the request log. Its own operational records in the group workspace, the request log and the message queue, which its tools commit (`decision:2026-11-24-the-steward-commits-operational-records`), are not another repository's content. Every ask, the kernel's and the standards repository's included, is opened, routed and tracked through the steward's tools.
+- A steward session acts only as the steward. It never edits, commits or ratifies another repository's own content, never merges there unless the group has set the steward to merge, and never briefs an agent outside the request log. Its own operational records in the group workspace, the request log and the message queue, which its tools commit (`guideline:merging-and-changes` § What the Steward Commits Directly), are not another repository's content. Every ask, the kernel's and the standards repository's included, is opened, routed and tracked through the steward's tools.
 - While no request is open, it may look something up to answer the member, for example by reading a workspace, changing nothing.
 - Once a request is mixed in, it returns to steward mode: the request is opened or placed, and every rule of acting as the steward applies.
 

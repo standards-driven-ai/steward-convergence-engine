@@ -10,7 +10,7 @@ governed_by:
 
 # Threads: No Ask or Side Idea Is Lost
 
-Draft until `decision:2026-12-15-a-steward-session-notes-every-thread-and-ends-only-once-each-is-recorded` is ratified. How a steward session keeps every ask and side idea that comes up while it pushes the original goal through, from the moment it is raised until something durable holds it. Read it before acting as the steward, and before changing the threads ledger, its guard or its hooks. Why: `decision:2026-12-15-a-steward-session-notes-every-thread-and-ends-only-once-each-is-recorded`. The commands: `pattern:steward-threads-commands`.
+How a steward session keeps every ask and side idea that comes up while it pushes the original goal through, from the moment it is raised until something durable holds it. Read it before acting as the steward, and before changing the threads ledger, its guard or its hooks. Why: `decision:2026-12-15-a-steward-session-notes-every-thread-and-ends-only-once-each-is-recorded`. The commands: `pattern:steward-threads-commands`.
 
 ## Noting a Thread
 
@@ -33,7 +33,7 @@ Draft until `decision:2026-12-15-a-steward-session-notes-every-thread-and-ends-o
 | Work to do later, or an idea not yet ready | `backlog-item` | A backlog item in the repository that owns it, with its defined target, trigger and known gap (`task record -- new backlog`) |
 
 - "Enough context to resume" is the bar of a backlog item's Context to Resume: where it came from, the options already weighed, the constraints, and the open questions. A line and a pointer to a conversation that will be compacted is not enough.
-- A thread is **merged** (`task threads -- … merged`) when the work that holds it reaches its repository's default branch: the steward session that organizes that merge marks it, and any later session that finds it merged with `task threads -- list --request …` does. It is **closed** (`task threads -- … close --reason …`) when it goes no further: a duplicate, withdrawn, or overtaken. A thread's later moves go in the request where it was noted; once that request's log has merged, the next write opens its side branch again from the default branch (`guideline:reception-and-the-request-log` § The Request Log). A thread moves only forward: noted, then recorded or closed; recorded, then merged or closed (`registry:thread-states`).
+- A thread is **merged** (`task threads -- … merged`) when the work that holds it reaches its repository's default branch: the steward session that organizes that merge marks it, and any later session that finds it merged with `task threads -- list --request …` does. It is **closed** (`task threads -- … close --reason …`) when it goes no further: a duplicate, withdrawn, or overtaken. A thread's later moves go in the request where it was noted. A thread moves only forward: noted, then recorded or closed; recorded, then merged or closed (`registry:thread-states`).
 
 ## The Stop Guard
 

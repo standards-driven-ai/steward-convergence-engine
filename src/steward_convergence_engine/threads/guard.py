@@ -16,9 +16,10 @@ from convergence_engine_kernel.errors import MalformedRecord
 from convergence_engine_kernel.stop_guard.conditions import worktree_roots
 from convergence_engine_kernel.stop_guard.obligations import Obligation
 
+from steward_convergence_engine.registries import read_steward_vocabulary
 from steward_convergence_engine.routing.request_log import read_events
 from steward_convergence_engine.threads.ledger import Thread, fold_threads, only_noted, open_threads
-from steward_convergence_engine.threads.operations import threads_of_sessions
+from steward_convergence_engine.threads.operations import DESTINATIONS_REGISTRY, threads_of_sessions
 from steward_convergence_engine.threads.session_bindings import BoundRequestLog, read_binding
 
 
@@ -52,16 +53,19 @@ def session_threads(root: Path, harness_session: str) -> SessionThreads:
 
 def record_command(thread: Thread) -> str:
     """The command that records a noted thread, with what the session fills in."""
+    destinations = "|".join(sorted(read_steward_vocabulary(DESTINATIONS_REGISTRY)))
     return (
-        f"`task threads -- --session-uuid {thread.noted_by_session_uuid} record --request {thread.request} --thread {thread.thread_uuid} "
-        "--as <backlog-item|request|ask> --identifier <its slug, UUID or ask> [--repository <slug>]`"
+        f"`task threads -- --session-uuid {thread.noted_by_session_uuid} record"
+        f" --request {thread.request_uuid} --thread {thread.thread_uuid}"
+        f" --as <{destinations}> --identifier <its slug, UUID or ask> [--repository <slug>]`"
     )
 
 
 def close_command(thread: Thread) -> str:
     return (
-        f"`task threads -- --session-uuid {thread.noted_by_session_uuid} close --request {thread.request} --thread {thread.thread_uuid} "
-        "--reason <why it goes no further>`"
+        f"`task threads -- --session-uuid {thread.noted_by_session_uuid} close"
+        f" --request {thread.request_uuid} --thread {thread.thread_uuid}"
+        " --reason <why it goes no further>`"
     )
 
 
@@ -69,7 +73,7 @@ def thread_obligation(thread: Thread) -> Obligation:
     """A thread only noted, owed until something that another session can resume from holds it. Pure."""
     return Obligation(
         obligation_key=f"thread:{thread.thread_uuid}",
-        summary=f"thread {thread.thread_uuid} (request {thread.request}) is only noted: {thread.line} [context: {thread.context}]",
+        summary=f"thread {thread.thread_uuid} (request {thread.request_uuid}) is only noted: {thread.line} [context: {thread.context}]",
         next_action=f"record it with enough context for another session to resume it, then {record_command(thread)}; "
         f"or, if it goes no further, {close_command(thread)}",
         actionable=True,
@@ -90,6 +94,6 @@ def threads_fingerprint(threads: Sequence[Thread]) -> str:
 def threads_listing(threads: Sequence[Thread]) -> str:
     """The open threads, one per line, each with its state, request and context. Pure."""
     return "\n".join(
-        f"- {thread.state}: {thread.line} (thread {thread.thread_uuid}, request {thread.request}; context: {thread.context})"
+        f"- {thread.state}: {thread.line} (thread {thread.thread_uuid}, request {thread.request_uuid}; context: {thread.context})"
         for thread in open_threads(threads)
     )

@@ -28,8 +28,8 @@ OPEN_STATES = (NOTED, RECORDED)
 
 @dataclass(frozen=True, slots=True)
 class Thread:
-    thread_uuid: str
-    request: str
+    thread_uuid: str  # the event field `thread`; event fields name a record bare, as `request` and `ask` do
+    request_uuid: str
     line: str
     context: str
     state: str

@@ -23,7 +23,7 @@ An agent that merges a pull request deletes its branch in the same command: `gh 
 
 ## Rationale
 
-Doing both in one command leaves no state between them in which the branch is merged but still present. `gh pr merge` deletes the local and remote branch after the merge when given `--delete-branch` (`gh pr merge --help`, gh 2.93.0, as read by the session that drafted this record).
+Doing both in one command leaves no state between them in which the branch is merged but still present. `gh pr merge` deletes the local and remote branch after the merge when given `--delete-branch`, and takes `--merge`, `--rebase` or `--squash` for the method (`gh pr merge --help`, gh 2.93.0, as read by the session that drafted this record).
 
 **When to revisit:** when a repository needs a merged branch kept, such as one a release is cut from; when the rule is wanted in every engine, not only where this guideline applies (then it belongs to the kernel or the standards repository).
 
