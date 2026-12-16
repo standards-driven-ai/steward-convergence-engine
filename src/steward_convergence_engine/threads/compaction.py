@@ -11,10 +11,19 @@ Claude Code's recovery at the context limit, where a refusal surfaces as an erro
 import json
 from dataclasses import dataclass
 
+from convergence_engine_kernel.group_configuration.options import GROUP_CONFIGURATION_FILE
+
+from steward_convergence_engine.configuration.preferences import MANUAL_COMPACTION_OFFERS_SAVING_THREADS
 from steward_convergence_engine.threads.guard import SessionThreads, threads_listing
 from steward_convergence_engine.threads.ledger import only_noted, open_threads_line
 
 MANUAL = "manual"
+TURNING_THE_REFUSAL_OFF = (
+    f"This refusal can be turned off for the group: in `{GROUP_CONFIGURATION_FILE}` at the root of the group workspace, "
+    f"merged on its default branch, set `{MANUAL_COMPACTION_OFFERS_SAVING_THREADS}` to `false`. Its values: `true`, the "
+    "default, refuses each manual compaction once, offering the two choices above; `false` never refuses, so each manual "
+    "compaction goes ahead at once without saving, the summary still told what to keep."
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,6 +57,7 @@ def _refusal(found: SessionThreads) -> str:
     )
     if noted:
         reason += f"\n{len(noted)} thread(s) only noted:\n" + threads_listing(noted)
+    reason += "\n" + TURNING_THE_REFUSAL_OFF
     return json.dumps({"decision": "block", "reason": reason})
 
 

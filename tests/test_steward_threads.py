@@ -335,6 +335,22 @@ def test_a_manual_compaction_is_refused_once_offering_to_save_open_items_or_comp
     assert "Open threads: 2" in again.stdout and SESSION in again.stdout and "line t2" in again.stdout
 
 
+def test_the_refusal_says_it_can_be_turned_off_naming_the_setting_its_file_and_its_values() -> None:
+    for found in (SessionThreads((SESSION,), ()), SessionThreads((SESSION,), (a_thread("t1", NOTED),))):
+        reason = json.loads(pre_compact(found, "manual", refused_last=False, offers_saving=True).stdout)["reason"]
+        assert "This refusal can be turned off" in reason
+        assert "`engines.steward.other.manual_compaction_offers_saving_threads` to `false`" in reason
+        assert "`group-configuration.yaml` at the root of the group workspace" in reason
+        assert "`true`, the default, refuses" in reason and "`false` never refuses" in reason
+
+
+def test_a_compaction_that_goes_ahead_carries_no_word_of_turning_a_refusal_off() -> None:
+    found = SessionThreads((SESSION,), (a_thread("t1", NOTED),))
+    for trigger, refused_last, offers_saving in (("manual", True, True), ("manual", False, False), ("auto", False, True)):
+        answer = pre_compact(found, trigger, refused_last=refused_last, offers_saving=offers_saving)
+        assert "turned off" not in answer.stdout
+
+
 def test_a_manual_compaction_is_refused_even_with_no_thread_only_noted() -> None:
     """Open items may be ideas not yet noted at all, so the offer is made whatever the threads."""
     refused = pre_compact(SessionThreads((SESSION,), ()), "manual", refused_last=False, offers_saving=True)
