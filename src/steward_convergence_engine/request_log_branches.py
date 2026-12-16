@@ -47,14 +47,14 @@ def local_branch_name(default_branch: str) -> str:
     return default_branch.removeprefix("origin/")
 
 
-def side_branch_name(request: str) -> str:
-    require_request_uuid(request)
-    return f"{SIDE_BRANCH_PREFIX}{request}"
+def side_branch_name(request_uuid: str) -> str:
+    require_request_uuid(request_uuid)
+    return f"{SIDE_BRANCH_PREFIX}{request_uuid}"
 
 
-def open_side_branch(workspace_root: Path, request: str, default_branch: str) -> SideBranch:
+def open_side_branch(workspace_root: Path, request_uuid: str, default_branch: str) -> SideBranch:
     """The steward's worktree on the request's side branch, made from the default branch the first time."""
-    branch = side_branch_name(request)
+    branch = side_branch_name(request_uuid)
     default = local_branch_name(default_branch)
     worktree = workspace_root / WORKTREES_DIRECTORY / branch.replace("/", "-")
     if _git(workspace_root, "check-ignore", "-q", str(worktree)).returncode != 0:

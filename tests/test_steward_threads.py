@@ -368,7 +368,7 @@ def command_line(tmp_path: Path, log: RoutingLog) -> Callable[..., int]:
             list(argv),
             now=lambda: NOW,
             mint=mint,
-            open_log=lambda request: checkout,
+            open_log=lambda request_uuid: checkout,
             root=tmp_path / "steward",
             environment={"CLAUDE_CODE_SESSION_ID": HARNESS} if environment is None else environment,
             stdin=io.StringIO(stdin),

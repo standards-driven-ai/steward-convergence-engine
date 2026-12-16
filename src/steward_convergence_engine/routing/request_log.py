@@ -41,26 +41,26 @@ class LoggedEvent:
     fields: dict[str, Any]
 
 
-def _directory(log_root: Path, request: str) -> Path:
-    require_request_uuid(request)
-    return log_root / EVENTS / request
+def _directory(log_root: Path, request_uuid: str) -> Path:
+    require_request_uuid(request_uuid)
+    return log_root / EVENTS / request_uuid
 
 
-def add_event(log_root: Path, request: str, fields: dict[str, Any]) -> Path:
+def add_event(log_root: Path, request_uuid: str, fields: dict[str, Any]) -> Path:
     """Write one event; its `event_uuid` names the file, so an event is never written twice."""
     event_uuid = fields["event_uuid"]
     if uuid_version(event_uuid) != 7:
         raise InvalidArgument(f"an event's identifier is a time-ordered UUID, not `{event_uuid}`")
     if fields.get("event_kind") not in event_kinds():
         raise InvalidArgument(f"`{fields.get('event_kind')}` is not in registry:{EVENT_KINDS_REGISTRY}")
-    path = _directory(log_root, request) / f"{event_uuid}.yaml"
+    path = _directory(log_root, request_uuid) / f"{event_uuid}.yaml"
     create_atomically(path, yaml.safe_dump(fields, sort_keys=False, allow_unicode=True))
     return path
 
 
-def read_events(log_root: Path, request: str) -> list[LoggedEvent]:
+def read_events(log_root: Path, request_uuid: str) -> list[LoggedEvent]:
     """The request's events in the order they happened; an unreadable event is refused, never skipped."""
-    directory = _directory(log_root, request)
+    directory = _directory(log_root, request_uuid)
     if not directory.is_dir():
         return []
     events = []
@@ -68,10 +68,12 @@ def read_events(log_root: Path, request: str) -> list[LoggedEvent]:
         try:
             fields = load_yaml(path.read_text(encoding="utf-8"))
         except YAMLError as error:
-            raise MalformedRecord(f"the event {path.name} of request {request} does not parse: {str(error).splitlines()[0]}") from error
+            raise MalformedRecord(
+                f"the event {path.name} of request {request_uuid} does not parse: {str(error).splitlines()[0]}"
+            ) from error
         if not isinstance(fields, dict) or fields.get("event_uuid") != path.stem or not isinstance(fields.get("event_kind"), str):
-            raise MalformedRecord(f"the event {path.name} of request {request} is not an event: it lacks its event_uuid or event_kind")
+            raise MalformedRecord(f"the event {path.name} of request {request_uuid} is not an event: it lacks its event_uuid or event_kind")
         if fields["event_kind"] not in event_kinds():
-            raise MalformedRecord(f"the event {path.name} of request {request} has a kind not in registry:{EVENT_KINDS_REGISTRY}")
+            raise MalformedRecord(f"the event {path.name} of request {request_uuid} has a kind not in registry:{EVENT_KINDS_REGISTRY}")
         events.append(LoggedEvent(fields["event_uuid"], fields["event_kind"], fields))
     return events

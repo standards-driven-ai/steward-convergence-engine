@@ -200,18 +200,18 @@ def test_two_sessions_taking_the_hold_at_once_get_different_epochs(log_root: Pat
 def test_a_request_that_is_not_a_version_7_uuid_is_refused_by_the_holders_the_events_and_the_queue(
     log_root: Path, request_identifier: str
 ) -> None:
-    request = request_identifier
+    request_uuid = request_identifier
     refused = "is not a request's UUID"
     with pytest.raises(InvalidArgument, match=refused):
-        take_hold(log_root, request, sid("a"), HOST, lambda: NOW, minter(), record_commit)
+        take_hold(log_root, request_uuid, sid("a"), HOST, lambda: NOW, minter(), record_commit)
     with pytest.raises(InvalidArgument, match=refused):
-        current_holder(log_root, request)
+        current_holder(log_root, request_uuid)
     with pytest.raises(InvalidArgument, match=refused):
-        read_events(log_root, request)
+        read_events(log_root, request_uuid)
     with pytest.raises(InvalidArgument, match=refused):
-        engines_with_streams(DirectoryQueue(log_root / QUEUE), request)
+        engines_with_streams(DirectoryQueue(log_root / QUEUE), request_uuid)
     with pytest.raises(InvalidArgument, match=refused):
-        engine_session_environment(StewardSession(log_root, request, sid("a"), lambda: NOW, minter(), record_commit))
+        engine_session_environment(StewardSession(log_root, request_uuid, sid("a"), lambda: NOW, minter(), record_commit))
     assert not (log_root / "holders").exists()
 
 
@@ -233,7 +233,7 @@ def test_a_taker_whose_epoch_was_taken_meanwhile_is_refused(log_root: Path, monk
     take_hold(log_root, REQUEST, sid("second"), HOST, lambda: NOW, minter(), record_commit)
     reads = iter([Holder(1, sid("first"))])  # read before the second session's epoch 2 landed
     real_read = holders.current_holder
-    monkeypatch.setattr(holders, "current_holder", lambda root, request: next(reads, None) or real_read(root, request))
+    monkeypatch.setattr(holders, "current_holder", lambda root, request_uuid: next(reads, None) or real_read(root, request_uuid))
     with pytest.raises(NotTheHolder, match="at epoch 2 first"):
         take_hold(log_root, REQUEST, sid("third"), HOST, lambda: NOW, minter(), record_commit)
     assert len(list((log_root / "holders" / REQUEST).iterdir())) == 2
@@ -392,7 +392,7 @@ def test_a_passed_message_is_not_asked_back_and_a_question_is_needed(log_root: P
 def test_a_message_sent_after_a_new_holder_carries_the_newer_epoch(log_root: Path) -> None:
     holding(log_root, "a")
     successor = holding(log_root, "b")
-    send_to_engine(successor, ENGINE, "status-request", "Where does ask-2 stand?", ask="ask-2")
+    send_to_engine(successor, ENGINE, "status-request", "Where does ask-2 stand?", ask_identifier="ask-2")
     assert [message["holder_epoch"] for message in to_engine(log_root)] == [2]
 
 
@@ -460,7 +460,7 @@ def catalog_with(log_root: Path, *slugs: str) -> Path:
 
 def run(log_root: Path, *argv: str) -> int:
     common = ["--request", REQUEST, "--session-uuid", sid("steward-session-a"), "--cache", str(catalog_with(log_root, ENGINE))]
-    return cli.main([*common, *argv], lambda: NOW, minter(), lambda request: RequestLogCheckout(log_root, record_commit))
+    return cli.main([*common, *argv], lambda: NOW, minter(), lambda request_uuid: RequestLogCheckout(log_root, record_commit))
 
 
 def test_the_command_line_sends_only_to_a_catalogued_engine(log_root: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -485,7 +485,7 @@ def test_the_command_line_holds_as_this_machines_host_and_refuses_without_one(lo
 def test_the_command_line_refuses_a_session_without_its_uuid(log_root: Path, capsys: pytest.CaptureFixture[str]) -> None:
     mint_host_uuid()
     argv = ["--request", REQUEST, "--session-uuid", "steward-session-a", "hold"]
-    assert cli.main(argv, lambda: NOW, minter(), lambda request: RequestLogCheckout(log_root, record_commit)) == cli.EXIT_REFUSED
+    assert cli.main(argv, lambda: NOW, minter(), lambda request_uuid: RequestLogCheckout(log_root, record_commit)) == cli.EXIT_REFUSED
     assert "--session-uuid" in capsys.readouterr().err
     assert COMMITS == []
 
