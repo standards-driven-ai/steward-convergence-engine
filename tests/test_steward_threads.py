@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
+from convergence_engine_kernel.errors import InvalidArgument, KernelDataMissing, MalformedRecord
 from convergence_engine_kernel.grants.workspaces import WORKSPACE_DIRECTORY_VARIABLE
 from convergence_engine_kernel.machine_settings import mint_host_uuid
 from convergence_engine_kernel.stop_guard.conditions import ask_every_condition
@@ -18,9 +18,9 @@ from steward_convergence_engine.routing.group_workspace import RequestLogCheckou
 from steward_convergence_engine.routing.operations import RoutingLog, open_request
 from steward_convergence_engine.routing.request_log import event_kinds, read_events
 from steward_convergence_engine.steward_root import STEWARD_ROOT
-from steward_convergence_engine.threads import cli
+from steward_convergence_engine.threads import cli, guard
 from steward_convergence_engine.threads.compaction import after_compaction_context, pre_compact
-from steward_convergence_engine.threads.guard import SessionThreads, noted_threads, session_threads
+from steward_convergence_engine.threads.guard import SessionThreads, noted_threads, session_threads, thread_obligation
 from steward_convergence_engine.threads.ledger import (
     CLOSED,
     MERGED,
@@ -32,6 +32,7 @@ from steward_convergence_engine.threads.ledger import (
     open_threads_line,
 )
 from steward_convergence_engine.threads.operations import (
+    DESTINATIONS_REGISTRY,
     RecordedAs,
     close_thread,
     merge_thread,
@@ -267,6 +268,36 @@ def test_the_guard_owes_each_thread_the_session_noted_and_has_not_recorded_or_cl
     assert f"--session-uuid {SESSION} record --request {REQUEST} --thread {owed}" in obligation.next_action
     assert "close --request" in obligation.next_action
     assert noted_threads(tmp_path / "steward", "an unbound harness session") == []
+
+
+def test_the_record_command_offers_every_destination_the_registry_lists(tmp_path: Path, log: RoutingLog) -> None:
+    note_thread(log, REQUEST, "Never lose an idea", "c")
+    bound_log(tmp_path, log)
+    [obligation] = noted_threads(tmp_path / "steward", HARNESS)
+    destinations = read_steward_vocabulary(DESTINATIONS_REGISTRY)
+    assert f"--as <{'|'.join(sorted(destinations))}>" in obligation.next_action
+
+
+def test_a_thread_obligation_names_the_destinations_it_is_given() -> None:
+    thread = Thread("t1", REQUEST, "line", "where", NOTED, SESSION)
+    assert "--as <ask|request>" in thread_obligation(thread, {"request", "ask"}).next_action
+    assert "--as <backlog-item>" in thread_obligation(thread, {"backlog-item"}).next_action
+
+
+def test_the_guard_raises_when_the_destinations_registry_is_missing(
+    tmp_path: Path, log: RoutingLog, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    note_thread(log, REQUEST, "Never lose an idea", "c")
+    bound_log(tmp_path, log)
+    monkeypatch.setattr(guard, "DESTINATIONS_REGISTRY", "no-such-registry")
+    with pytest.raises(KernelDataMissing, match="no-such-registry"):
+        noted_threads(tmp_path / "steward", HARNESS)
+
+
+def test_the_guard_reads_no_registry_when_nothing_is_only_noted(tmp_path: Path, log: RoutingLog, monkeypatch: pytest.MonkeyPatch) -> None:
+    bound_log(tmp_path, log)
+    monkeypatch.setattr(guard, "DESTINATIONS_REGISTRY", "no-such-registry")
+    assert noted_threads(tmp_path / "steward", HARNESS) == []
 
 
 def test_the_guard_raises_when_a_bound_request_log_is_gone(tmp_path: Path) -> None:

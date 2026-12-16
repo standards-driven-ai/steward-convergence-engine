@@ -31,7 +31,7 @@ HARNESS_SESSION_VARIABLES = ("CLAUDE_CODE_SESSION_ID", "OPENCODE_SESSION_ID")
 @dataclass(frozen=True, slots=True)
 class BoundRequestLog:
     session_uuid: str  # the steward session that used it
-    request: str
+    request_uuid: str  # stored under the key 'request', as the request log names it
     log_root: Path  # the request log on this machine, in the steward's worktree for the request
 
 
@@ -74,7 +74,7 @@ def _write(root: Path, harness_session: str, binding: SessionBinding) -> None:
         replace_atomically(ignore, _SELF_IGNORE)
     document = {
         "request_logs": [
-            {"session_uuid": bound.session_uuid, "request": bound.request, "log_root": str(bound.log_root)}
+            {"session_uuid": bound.session_uuid, "request": bound.request_uuid, "log_root": str(bound.log_root)}
             for bound in binding.request_logs
         ],
         "blocked_compaction_fingerprint": binding.blocked_compaction_fingerprint,

@@ -108,12 +108,12 @@ def _hook(root: Path, hook: str, stdin: TextIO) -> int:
         return EXIT_HOOK_FAILED
 
 
-def _bind(root: Path, environment: Mapping[str, str], log: RoutingLog, request: str) -> None:
+def _bind(root: Path, environment: Mapping[str, str], log: RoutingLog, request_uuid: str) -> None:
     harness_session = harness_session_id(environment)
     if harness_session is None:
         print(_UNBOUND, file=sys.stderr)
         return
-    bind_request_log(root, harness_session, BoundRequestLog(log.session_uuid, request, log.log_root))
+    bind_request_log(root, harness_session, BoundRequestLog(log.session_uuid, request_uuid, log.log_root))
 
 
 def main(

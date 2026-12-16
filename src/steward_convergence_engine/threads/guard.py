@@ -8,7 +8,7 @@ Effects: reads the session's bindings and the request logs they name.
 """
 
 import hashlib
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -43,21 +43,19 @@ def session_threads(root: Path, harness_session: str) -> SessionThreads:
     bound = bound_request_logs(root, harness_session)
     session_uuids = tuple(dict.fromkeys(entry.session_uuid for entry in bound))
     threads: dict[str, Thread] = {}
-    for request in dict.fromkeys((entry.request, entry.log_root) for entry in bound):
-        request_uuid, log_root = request
+    for request_uuid, log_root in dict.fromkeys((entry.request_uuid, entry.log_root) for entry in bound):
         if not log_root.is_dir():
             raise MalformedRecord(f"the request log of request {request_uuid} is no longer at {log_root}; its threads cannot be read")
         threads |= fold_threads(event.fields for event in read_events(log_root, request_uuid))
     return SessionThreads(session_uuids, tuple(threads_of_sessions(list(threads.values()), session_uuids)))
 
 
-def record_command(thread: Thread) -> str:
-    """The command that records a noted thread, with what the session fills in."""
-    destinations = "|".join(sorted(read_steward_vocabulary(DESTINATIONS_REGISTRY)))
+def record_command(thread: Thread, destinations: Collection[str]) -> str:
+    """The command that records a noted thread, with what the session fills in. Pure."""
     return (
         f"`task threads -- --session-uuid {thread.noted_by_session_uuid} record"
         f" --request {thread.request_uuid} --thread {thread.thread_uuid}"
-        f" --as <{destinations}> --identifier <its slug, UUID or ask> [--repository <slug>]`"
+        f" --as <{'|'.join(sorted(destinations))}> --identifier <its slug, UUID or ask> [--repository <slug>]`"
     )
 
 
@@ -69,12 +67,12 @@ def close_command(thread: Thread) -> str:
     )
 
 
-def thread_obligation(thread: Thread) -> Obligation:
+def thread_obligation(thread: Thread, destinations: Collection[str]) -> Obligation:
     """A thread only noted, owed until something that another session can resume from holds it. Pure."""
     return Obligation(
         obligation_key=f"thread:{thread.thread_uuid}",
         summary=f"thread {thread.thread_uuid} (request {thread.request_uuid}) is only noted: {thread.line} [context: {thread.context}]",
-        next_action=f"record it with enough context for another session to resume it, then {record_command(thread)}; "
+        next_action=f"record it with enough context for another session to resume it, then {record_command(thread, destinations)}; "
         f"or, if it goes no further, {close_command(thread)}",
         actionable=True,
     )
@@ -82,7 +80,11 @@ def thread_obligation(thread: Thread) -> Obligation:
 
 def noted_threads(root: Path, session_id: str) -> list[Obligation]:
     """The stop guard's condition: one obligation per thread the session noted and has neither recorded nor closed."""
-    return [thread_obligation(thread) for thread in only_noted(session_threads(root, session_id).threads)]
+    noted = only_noted(session_threads(root, session_id).threads)
+    if not noted:
+        return []
+    destinations = read_steward_vocabulary(DESTINATIONS_REGISTRY)
+    return [thread_obligation(thread, destinations) for thread in noted]
 
 
 def threads_fingerprint(threads: Sequence[Thread]) -> str:
