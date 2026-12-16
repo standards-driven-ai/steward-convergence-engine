@@ -19,7 +19,7 @@ from steward_convergence_engine.routing.operations import RoutingLog, open_reque
 from steward_convergence_engine.routing.request_log import event_kinds, read_events
 from steward_convergence_engine.steward_root import STEWARD_ROOT
 from steward_convergence_engine.threads import cli, guard
-from steward_convergence_engine.threads.compaction import after_compaction_context, pre_compact
+from steward_convergence_engine.threads.compaction import after_compaction_context, opencode_compaction_instructions, pre_compact
 from steward_convergence_engine.threads.guard import SessionThreads, noted_threads, session_threads, thread_obligation
 from steward_convergence_engine.threads.ledger import (
     CLOSED,
@@ -380,6 +380,15 @@ def test_after_compaction_the_session_is_told_its_steward_sessions_and_open_thre
     assert after_compaction_context(SessionThreads((), ())) == ""
 
 
+def test_opencode_is_given_the_summary_instructions_as_plain_text_and_never_a_refusal() -> None:
+    found = SessionThreads((SESSION,), (a_thread("t1", NOTED), a_thread("t2", CLOSED)))
+    instructions = opencode_compaction_instructions(found)
+    assert instructions == pre_compact(found, "auto", refused_last=False, offers_saving=True).stdout
+    assert SESSION in instructions and "Open threads: 1" in instructions and "line t1" in instructions
+    assert "line t2" not in instructions and "decision" not in instructions
+    assert opencode_compaction_instructions(SessionThreads((), ())) == ""
+
+
 # The command line
 
 
@@ -454,5 +463,13 @@ def test_the_hooks_answer_from_the_sessions_threads_and_a_failure_is_never_a_blo
     assert "Keep me" in capsys.readouterr().out
     assert command_line("hook", "claude-code-session-start", stdin=json.dumps({"session_id": HARNESS, "source": "compact"})) == 0
     assert "Keep me" in json.loads(capsys.readouterr().out)["hookSpecificOutput"]["additionalContext"]
+    opencode = json.dumps({"session_id": HARNESS})
+    assert command_line("hook", "opencode-compaction", stdin=opencode) == 0
+    answered = capsys.readouterr().out
+    assert "Keep me" in answered and SESSION in answered
+    assert command_line("hook", "opencode-compaction", stdin=json.dumps({"session_id": "unbound"})) == 0
+    assert capsys.readouterr().out == ""
+    assert command_line("hook", "opencode-compaction", stdin="{}") == cli.EXIT_HOOK_FAILED
+    assert "opencode-compaction" in capsys.readouterr().err
     assert command_line("hook", "claude-code-pre-compact", stdin="not json") == cli.EXIT_HOOK_FAILED
     assert "claude-code-pre-compact" in capsys.readouterr().err

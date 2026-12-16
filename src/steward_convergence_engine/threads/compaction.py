@@ -72,6 +72,13 @@ def pre_compact(found: SessionThreads, trigger: str, refused_last: bool, offers_
     return PreCompactAnswer(_summary_instructions(found), False)
 
 
+def opencode_compaction_instructions(found: SessionThreads) -> str:
+    """What OpenCode's `compaction` hook adds to the summary request: the same instructions a Claude Code compaction
+    that goes ahead gives, as plain text. OpenCode cannot refuse a compaction. Nothing for a session that used no
+    steward session."""
+    return _summary_instructions(found) if found.session_uuids else ""
+
+
 def after_compaction_context(found: SessionThreads) -> str:
     """The SessionStart hook's answer after a compaction: the session's steward sessions and open threads, as context."""
     if not found.session_uuids:

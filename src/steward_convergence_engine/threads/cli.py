@@ -24,7 +24,11 @@ from steward_convergence_engine.configuration.preferences import read_steward_pr
 from steward_convergence_engine.routing.group_workspace import RequestLogCheckout, open_request_log
 from steward_convergence_engine.routing.operations import RoutingLog
 from steward_convergence_engine.steward_root import STEWARD_ROOT
-from steward_convergence_engine.threads.compaction import after_compaction_context, pre_compact
+from steward_convergence_engine.threads.compaction import (
+    after_compaction_context,
+    opencode_compaction_instructions,
+    pre_compact,
+)
 from steward_convergence_engine.threads.guard import session_threads, threads_listing
 from steward_convergence_engine.threads.ledger import open_threads_line
 from steward_convergence_engine.threads.operations import (
@@ -46,7 +50,7 @@ from steward_convergence_engine.threads.session_bindings import (
 
 EXIT_HOOK_FAILED = 1
 EXIT_REFUSED = 2
-HOOKS = ("claude-code-pre-compact", "claude-code-session-start")
+HOOKS = ("claude-code-pre-compact", "claude-code-session-start", "opencode-compaction")
 _UNBOUND = (
     f"steward-threads: no harness session variable is set ({', '.join(HARNESS_SESSION_VARIABLES)}), "
     "so the stop guard cannot hold this session to its threads; run steward-threads from the harness's own shell"
@@ -102,6 +106,8 @@ def _hook(root: Path, hook: str, stdin: TextIO, offers_saving: Callable[[], bool
             if found.session_uuids and answer.compaction_refused != refused_last:
                 remember_compaction_refused(root, harness_session, answer.compaction_refused)
             print(answer.stdout, end="")
+        elif hook == "opencode-compaction":
+            print(opencode_compaction_instructions(found), end="")
         else:
             print(after_compaction_context(found), end="")
         return 0
