@@ -1,0 +1,43 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a27cdf-e5d4-7673-8bba-2f9a110995e8
+ran_at: 2026-12-16T03:22:00Z
+branch: steward-threads
+mode: agentic
+reviewed_head: 893b01d43f75db206fa4eb53c4544e27db304d97
+reviewed_since: 9c2afe189aa9c68a6e73b4088c3d4fb0c3507cd5
+lint:
+  findings:
+    DECISION_PRINCIPLES: 1
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: reference-integrity, class: violation, note: "`guideline:threads` § Recording a Thread said a merged request's side branch is opened again from the default branch, citing a section that does not say so; the clause is dropped and the question raised as ST-Q3 (893b01d)."}
+  - {by: reference-semantics, class: violation, note: "Same clause as reference-integrity's; dropped (893b01d)."}
+  - {by: ruling-conformance, class: violation, note: "Same clause, a rule with no Decision behind it; dropped, ST-Q3 (893b01d)."}
+  - {by: reference-semantics, class: violation, note: "The threads Decision's revisit trigger read as future what stop-guard § Subagents already records for OpenCode; it now names Claude Code (893b01d)."}
+  - {by: reference-integrity, class: advisory, note: "The R1 Decision cited the operational-records Decision for what guideline:merging-and-changes § What the Steward Commits Directly states; now cites the guideline (893b01d)."}
+  - {by: external-claims, class: violation, note: "The merge Decision's gh citation covered only --delete-branch; it now covers --merge, --rebase and --squash, from gh 2.93.0 help (893b01d)."}
+  - {by: external-claims, class: violation, note: "pattern:steward-threads-commands cited the session variables to stop-guard § Subagents alone; it now cites guideline:harness-support notes 1 and 2, which carry the harness sources (893b01d)."}
+  - {by: standards-conformance, class: violation, note: "Thread.request named a record bare in code; renamed request_uuid (893b01d)."}
+  - {by: decision-retrospective, class: advisory, note: "The threads Decision now says who marks a thread merged and where later moves go (893b01d)."}
+  - {by: token-efficiency, class: advisory, note: "guideline:threads named its Decision twice; the draft prefix is dropped, standing: draft says it (893b01d)."}
+  - {by: intake-completeness, class: violation, note: "The OpenCode pre-compaction ask was shown as done; split into done (Claude Code) and deferred (ST-Q7)."}
+  - {by: intake-completeness, class: violation, note: "ST-Q6 asked a settled rule as an open question; moved under Awaiting ratification."}
+  - {by: intake-completeness, class: violation, note: "ST-Q2, ST-Q4 and ST-Q5 named no owners checked; added."}
+  - {by: intake-completeness, class: advisory, note: "The description now quotes the kernel request note, notes the widened merge-method flag, marks ST-Q1 (a) as the interim, and lists backlog items that rest on rulings not yet recorded."}
+  - {by: ruling-conformance, class: advisory, note: "Rulings cited with TODO(owner: standards-maintainer) had no route; the kernel request note now asks for their Decisions."}
