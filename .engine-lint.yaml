@@ -26,3 +26,8 @@ scanned_suffixes: [".md", ".yaml", ".yml", ".toml", ".py"]
 # - tests/fixtures: message files in engine-signal's queue format, written as test input, not records.
 content_exempt_paths: ["tests/fixtures"]
 excluded_dirs: [".git", ".venv", ".uv-cache", ".claude", ".pytest_cache", ".mypy_cache", "__pycache__"]
+
+# Records cited before the pinned kernel holds them: the kernel's Change-support Decisions, not yet merged.
+pending_citations:
+  - decision:2026-12-15-a-change-names-what-asked-for-it-and-who-recorded-it
+  - decision:2026-12-15-one-commit-belongs-to-one-change-and-only-a-resolving-merge-carries-trailers

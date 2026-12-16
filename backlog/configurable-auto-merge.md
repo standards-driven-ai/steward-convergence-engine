@@ -7,7 +7,7 @@ scope: repository
 backlog_item_status: open
 categories: [idea]
 discovered_on: 2026-12-15
-discovered_by: "The maintainer's answers on steward pull request #3, 2026-12-15"
+discovered_by: "The maintainer's answers in steward request 01a27cc1-6a21-72aa-b14b-cdf3a0253245, 2026-12-15"
 trigger: "When engines merge their own pull requests after open source, or a group asks to merge without the maintainer directing each"
 concerns: [change-control]
 related_records:
@@ -19,7 +19,7 @@ related_records:
 
 ## What
 
-Auto-merge to a repository's default branch as an option a group configures. The maintainer's words: "Merging into an integration branch is allowed; auto-merge to default branches should be a configurable option. For now, the maintainer directs merges" (answers on steward pull request #3).
+Auto-merge to a repository's default branch as an option a group configures. The maintainer's words: "Merging into an integration branch is allowed; auto-merge to default branches should be a configurable option. For now, the maintainer directs merges" (answers in steward request `01a27cc1-6a21-72aa-b14b-cdf3a0253245`).
 
 ## Why It Matters
 
@@ -27,7 +27,7 @@ Today the maintainer merges every pull request unless the group lets the steward
 
 ## Context to Resume
 
-- Where it came from: the maintainer's answers on steward pull request #3, steward request `01a27cc1-6a21-72aa-b14b-cdf3a0253245`, 2026-12-15.
+- Where it came from: the maintainer's answers in steward request `01a27cc1-6a21-72aa-b14b-cdf3a0253245`, 2026-12-15.
 - Merging into an integration branch is allowed already, in the maintainer's words above; this item concerns default branches only. No record yet defines an integration branch in this engine.
 - Any merge deletes its branch in the same command (`decision:2026-12-15-an-agent-that-merges-a-pull-request-deletes-its-branch-in-the-same-command`).
 - **Defined target:** an option in `registry:steward-configuration-options` (or the kernel's, if every engine needs it) that turns on auto-merge to a default branch, off by default; the conditions an auto-merge waits for (every acceptance mark in, the review battery clean, checks passing); and who is told when it happens.

@@ -7,7 +7,7 @@ scope: repository
 backlog_item_status: open
 categories: [idea]
 discovered_on: 2026-12-15
-discovered_by: "The maintainer's answers on steward pull request #3, 2026-12-15"
+discovered_by: "The maintainer's answers in steward request 01a27cc1-6a21-72aa-b14b-cdf3a0253245, 2026-12-15"
 trigger: "When a member iterates with one engine over several turns, such as on a plan, and relaying through the steward costs more than it carries"
 concerns: [session-conduct]
 related_records:
@@ -19,7 +19,7 @@ related_records:
 
 ## What
 
-A direct dialogue between a member and an engine the steward manages, for work that needs a back-and-forth, such as iterating on a plan. The maintainer's words: "A direct dialogue with a steward-managed engine, to save tokens when a back and forth is needed, such as iterating on a plan" (answers on steward pull request #3).
+A direct dialogue between a member and an engine the steward manages, for work that needs a back-and-forth, such as iterating on a plan. The maintainer's words: "A direct dialogue with a steward-managed engine, to save tokens when a back and forth is needed, such as iterating on a plan" (answers in steward request `01a27cc1-6a21-72aa-b14b-cdf3a0253245`).
 
 ## Why It Matters
 
@@ -27,7 +27,7 @@ Today the steward routes the ask to the engine, and the engine's proposal comes 
 
 ## Context to Resume
 
-- Where it came from: the maintainer's answers on steward pull request #3, steward request `01a27cc1-6a21-72aa-b14b-cdf3a0253245`, 2026-12-15.
+- Where it came from: the maintainer's answers in steward request `01a27cc1-6a21-72aa-b14b-cdf3a0253245`, 2026-12-15.
 - Constraints: engines coordinate only through the steward (`decision:2026-11-27-engines-coordinate-only-through-the-steward`), and the steward and an engine exchange messages through the queue, neither reading the other's transcript (`decision:2026-12-03-messages-pass-through-a-message-queue`). A direct dialogue is between the member and one engine, not between engines, but it still bypasses the steward's tracking.
 - **Defined target:** the steward opens the dialogue (the member asks for it, or the steward proposes it when an ask needs iteration), records that it is open in the request log, and steps out; the member and the engine session talk directly, the engine's session as `guideline:engine-sessions` runs it; when the iteration ends, the engine reports the outcome to the steward through the queue, which records it against the ask and resumes routing.
 - **Known gap meanwhile:** every turn relays through the steward; a member can attach to the engine's session (`task route -- sessions`), but nothing records what was agreed there.

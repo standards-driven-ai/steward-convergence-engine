@@ -37,7 +37,7 @@ Doing both in one command leaves no state between them in which the branch is me
 
 **Disadvantages**
 
-- A pull request based on the deleted branch is moved to another base. GitHub retargets it: "If you delete a head branch after its pull request has been merged, GitHub checks for any open pull requests in the same repository that specify the deleted branch as their base branch", and changes their base to the merged pull request's base ("Merging a pull request" § About pull request merges, GitHub Docs, https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/incorporating-changes-from-a-pull-request/merging-a-pull-request, read 2026-12-15). The page does not say whether a deletion by `--delete-branch` is treated otherwise; ST-Q11 on steward pull request #3 asks whether to test it.
+- A pull request based on the deleted branch is moved to another base. GitHub retargets it: "If you delete a head branch after its pull request has been merged, GitHub checks for any open pull requests in the same repository that specify the deleted branch as their base branch", and changes their base to the merged pull request's base ("Merging a pull request" § About pull request merges, GitHub Docs, https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/incorporating-changes-from-a-pull-request/merging-a-pull-request, read 2026-12-15). The page does not say whether a deletion by `--delete-branch` is treated otherwise; ST-Q11, a question to the maintainer in steward request `01a27cc1-6a21-72aa-b14b-cdf3a0253245`, asks whether to test it.
 
 ### Rely on a repository setting that deletes merged branches
 
