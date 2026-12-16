@@ -38,7 +38,7 @@ class BoundRequestLog:
 @dataclass(frozen=True, slots=True)
 class SessionBinding:
     request_logs: tuple[BoundRequestLog, ...]
-    blocked_compaction_fingerprint: str | None = None  # the open threads a manual compaction was last refused over
+    compaction_refused: bool = False  # the last manual compaction was refused, so the next one goes ahead
 
 
 def harness_session_id(environment: Mapping[str, str] = os.environ) -> str | None:
@@ -60,12 +60,12 @@ def read_binding(root: Path, harness_session: str) -> SessionBinding:
     try:
         raw = load_yaml(path.read_text(encoding="utf-8"))
         logs = tuple(BoundRequestLog(entry["session_uuid"], entry["request"], Path(entry["log_root"])) for entry in raw["request_logs"])
-        fingerprint = raw.get("blocked_compaction_fingerprint")
+        refused = raw.get("compaction_refused") is True
     except (YAMLError, KeyError, TypeError) as error:
         raise MalformedRecord(
             f"the session binding {path} cannot be read ({error}); delete it and run any steward-threads command"
         ) from error
-    return SessionBinding(logs, fingerprint if isinstance(fingerprint, str) else None)
+    return SessionBinding(logs, refused)
 
 
 def _write(root: Path, harness_session: str, binding: SessionBinding) -> None:
@@ -77,7 +77,7 @@ def _write(root: Path, harness_session: str, binding: SessionBinding) -> None:
             {"session_uuid": bound.session_uuid, "request": bound.request_uuid, "log_root": str(bound.log_root)}
             for bound in binding.request_logs
         ],
-        "blocked_compaction_fingerprint": binding.blocked_compaction_fingerprint,
+        "compaction_refused": binding.compaction_refused,
     }
     replace_atomically(binding_path(root, harness_session), yaml.safe_dump(document, sort_keys=False))
 
@@ -88,10 +88,11 @@ def bind_request_log(root: Path, harness_session: str, bound: BoundRequestLog) -
         binding = read_binding(root, harness_session)
         if bound in binding.request_logs:
             return
-        _write(root, harness_session, SessionBinding((*binding.request_logs, bound), binding.blocked_compaction_fingerprint))
+        _write(root, harness_session, SessionBinding((*binding.request_logs, bound), binding.compaction_refused))
 
 
-def remember_blocked_compaction(root: Path, harness_session: str, fingerprint: str | None) -> None:
+def remember_compaction_refused(root: Path, harness_session: str, refused: bool) -> None:
+    """Whether the harness session's last manual compaction was refused (`guideline:threads` § Before Compaction)."""
     with exclusive_lock(root / STATE_DIRECTORY):
         binding = read_binding(root, harness_session)
-        _write(root, harness_session, SessionBinding(binding.request_logs, fingerprint))
+        _write(root, harness_session, SessionBinding(binding.request_logs, refused))

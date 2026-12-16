@@ -15,9 +15,11 @@ from convergence_engine_kernel.group_configuration.settings import GroupConfigur
 from convergence_engine_kernel.machine_settings import set_group_workspace
 
 from steward_convergence_engine.configuration.preferences import (
+    MANUAL_COMPACTION_OFFERS_SAVING_THREADS,
     PULL_REQUESTS_MERGED_BY,
     REVIEW_CHANGES_AND_ASSUMPTIONS,
     SHARE_RESTATED_ASKS,
+    manual_compaction_offers_saving_threads_in,
     options_with_the_stewards,
     pull_requests_merged_by_in,
     read_steward_preferences,
@@ -92,6 +94,19 @@ def test_who_merges_is_an_other_tier_option_the_maintainer_by_default() -> None:
         configuration({GROUP_CONFIGURATION_FILE: {"engines": {"steward": {"other": {"pull_requests_merged_by": "anyone"}}}}})
 
 
+def test_a_manual_compaction_offers_saving_threads_by_default_and_a_member_may_turn_it_off() -> None:
+    options = options_with_the_stewards(STEWARD_ROOT)
+    assert options[MANUAL_COMPACTION_OFFERS_SAVING_THREADS].tier == "other"
+    assert manual_compaction_offers_saving_threads_in(configuration({}), None) is True
+    off = {"engines": {"steward": {"other": {"manual_compaction_offers_saving_threads": False}}}}
+    assert manual_compaction_offers_saving_threads_in(configuration({GROUP_CONFIGURATION_FILE: off}), None) is False
+    members = {GROUP_CONFIGURATION_FILE: {"members": {MEMBER: off}}}
+    assert manual_compaction_offers_saving_threads_in(configuration(members), MEMBER) is False
+    assert manual_compaction_offers_saving_threads_in(configuration(members), None) is True
+    with pytest.raises(MalformedRecord):
+        configuration({GROUP_CONFIGURATION_FILE: {"engines": {"steward": {"other": {"manual_compaction_offers_saving_threads": "x"}}}}})
+
+
 def test_a_members_own_setting_of_who_merges_is_refused_as_the_groups_alone() -> None:
     member_settings = {"engines": {"steward": {"other": {"pull_requests_merged_by": "maintainer"}}}}
     files = {GROUP_CONFIGURATION_FILE: {"members": {MEMBER: member_settings}}}
@@ -141,6 +156,7 @@ def test_a_machine_naming_no_group_workspace_gives_the_defaults_and_the_command_
     preferences = read_steward_preferences(STEWARD_ROOT)
     assert (preferences.review_changes_and_assumptions, preferences.share_restated_asks) == (True, False)
     assert preferences.pull_requests_merged_by == "maintainer"
+    assert preferences.manual_compaction_offers_saving_threads is True
     assert preferences.unresolved is not None and "engine-config machine set-group-workspace" in preferences.unresolved
 
 

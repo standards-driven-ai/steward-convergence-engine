@@ -20,6 +20,7 @@ from convergence_engine_kernel.errors import KernelError
 from convergence_engine_kernel.identity import mint_time_ordered_uuid
 from convergence_engine_kernel.machine_settings import host_uuid
 
+from steward_convergence_engine.configuration.preferences import read_steward_preferences
 from steward_convergence_engine.routing.group_workspace import RequestLogCheckout, open_request_log
 from steward_convergence_engine.routing.operations import RoutingLog
 from steward_convergence_engine.steward_root import STEWARD_ROOT
@@ -40,7 +41,7 @@ from steward_convergence_engine.threads.session_bindings import (
     bind_request_log,
     harness_session_id,
     read_binding,
-    remember_blocked_compaction,
+    remember_compaction_refused,
 )
 
 EXIT_HOOK_FAILED = 1
@@ -89,16 +90,17 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _hook(root: Path, hook: str, stdin: TextIO) -> int:
+def _hook(root: Path, hook: str, stdin: TextIO, offers_saving: Callable[[], bool]) -> int:
     """Run a compaction hook. A failure is shown to the person and never read as a block."""
     try:
         given = json.load(stdin)
         harness_session = str(given["session_id"])
         found = session_threads(root, harness_session)
         if hook == "claude-code-pre-compact":
-            answer = pre_compact(found, str(given.get("trigger", "")), read_binding(root, harness_session).blocked_compaction_fingerprint)
-            if answer.blocked_fingerprint is not None:
-                remember_blocked_compaction(root, harness_session, answer.blocked_fingerprint)
+            refused_last = read_binding(root, harness_session).compaction_refused
+            answer = pre_compact(found, str(given.get("trigger", "")), refused_last, offers_saving())
+            if found.session_uuids and answer.compaction_refused != refused_last:
+                remember_compaction_refused(root, harness_session, answer.compaction_refused)
             print(answer.stdout, end="")
         else:
             print(after_compaction_context(found), end="")
@@ -124,10 +126,11 @@ def main(
     root: Path = STEWARD_ROOT,
     environment: Mapping[str, str] = os.environ,
     stdin: TextIO = sys.stdin,
+    offers_saving: Callable[[], bool] = lambda: read_steward_preferences(STEWARD_ROOT).manual_compaction_offers_saving_threads,
 ) -> int:
     arguments = _parser().parse_args(argv)
     if arguments.command == "hook":
-        return _hook(root, arguments.hook, stdin)
+        return _hook(root, arguments.hook, stdin, offers_saving)
     try:
         if arguments.command == "count" or (arguments.command == "list" and arguments.request is None):
             harness_session = harness_session_id(environment)

@@ -67,6 +67,4 @@ def only_noted(threads: Iterable[Thread]) -> list[Thread]:
 
 def open_threads_line(threads: Iterable[Thread]) -> str:
     """The line a steward reply ends with (`guideline:threads` § The Open-Threads Count)."""
-    still_open = open_threads(threads)
-    noted = len(only_noted(still_open))
-    return f"Open threads: {len(still_open)} ({noted} only noted)"
+    return f"Open threads: {len(open_threads(threads))}"

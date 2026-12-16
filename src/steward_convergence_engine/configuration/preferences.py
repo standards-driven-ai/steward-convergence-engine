@@ -21,6 +21,7 @@ OPTIONS_REGISTRY = "steward-configuration-options"
 REVIEW_CHANGES_AND_ASSUMPTIONS = f"engines.{STEWARD_SLUG}.set_at_initialization.review_changes_and_assumptions"
 SHARE_RESTATED_ASKS = f"engines.{STEWARD_SLUG}.set_at_initialization.share_restated_asks"
 PULL_REQUESTS_MERGED_BY = f"engines.{STEWARD_SLUG}.other.pull_requests_merged_by"
+MANUAL_COMPACTION_OFFERS_SAVING_THREADS = f"engines.{STEWARD_SLUG}.other.manual_compaction_offers_saving_threads"
 
 
 @dataclass(frozen=True)
@@ -28,6 +29,7 @@ class StewardPreferences:
     review_changes_and_assumptions: bool
     share_restated_asks: bool  # sharing never holds routing
     pull_requests_merged_by: str  # a value of its registry row, the group's alone
+    manual_compaction_offers_saving_threads: bool
     unresolved: str | None  # why the group workspace could not be read; the defaults then apply
 
 
@@ -61,10 +63,17 @@ def pull_requests_merged_by_in(configuration: GroupConfiguration, member_uuid: s
     return str(resolved.value)
 
 
+def manual_compaction_offers_saving_threads_in(configuration: GroupConfiguration, member_uuid: str | None) -> bool:
+    """Whether a manual compaction is refused once, offering to save open items as threads first (`guideline:threads`
+    § Before Compaction)."""
+    return configuration.setting(MANUAL_COMPACTION_OFFERS_SAVING_THREADS, member_uuid).value is True
+
+
 def read_steward_preferences(steward_root: Path, member_uuid: str | None = None) -> StewardPreferences:
     """The member's review preferences, as the group workspace's default branch holds them."""
     settings = read_group_settings(steward_root, options_with_the_stewards(steward_root))
     review = review_changes_and_assumptions_in(settings.configuration, member_uuid)
     share = share_restated_asks_in(settings.configuration, member_uuid)
     merged_by = pull_requests_merged_by_in(settings.configuration, member_uuid)
-    return StewardPreferences(review, share, merged_by, settings.unresolved)
+    offers_saving = manual_compaction_offers_saving_threads_in(settings.configuration, member_uuid)
+    return StewardPreferences(review, share, merged_by, offers_saving, settings.unresolved)

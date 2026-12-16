@@ -111,8 +111,8 @@ def test_folding_moves_each_thread_to_its_latest_state_and_passes_over_other_eve
     assert {name: thread.state for name, thread in threads.items()} == {"t1": MERGED, "t2": RECORDED, "t3": NOTED}
     assert threads["t2"].recorded_as == {"destination": "ask", "identifier": "a"}
     assert threads["t3"].recorded_as is None
-    assert open_threads_line(threads.values()) == "Open threads: 2 (1 only noted)"
-    assert open_threads_line([]) == "Open threads: 0 (0 only noted)"
+    assert open_threads_line(threads.values()) == "Open threads: 2"
+    assert open_threads_line([]) == "Open threads: 0"
 
 
 def test_the_thread_kinds_and_states_are_the_registries() -> None:
@@ -323,32 +323,44 @@ def a_thread(name: str, state: str) -> Thread:
     return Thread(name, REQUEST, f"line {name}", "where", state, SESSION)
 
 
-def test_a_manual_compaction_is_refused_once_over_threads_only_noted() -> None:
+def test_a_manual_compaction_is_refused_once_offering_to_save_open_items_or_compact_without_saving() -> None:
     found = SessionThreads((SESSION,), (a_thread("t1", NOTED), a_thread("t2", RECORDED)))
-    refused = pre_compact(found, "manual", None)
-    assert json.loads(refused.stdout)["decision"] == "block"
-    assert "line t1" in json.loads(refused.stdout)["reason"]
-    assert refused.blocked_fingerprint is not None
-    again = pre_compact(found, "manual", refused.blocked_fingerprint)
-    assert again.blocked_fingerprint is None
-    assert "Open threads: 2 (1 only noted)" in again.stdout and SESSION in again.stdout and "line t2" in again.stdout
-    changed = SessionThreads((SESSION,), (*found.threads, a_thread("t3", NOTED)))
-    assert pre_compact(changed, "manual", refused.blocked_fingerprint).blocked_fingerprint is not None
+    refused = pre_compact(found, "manual", refused_last=False, offers_saving=True)
+    reason = json.loads(refused.stdout)["reason"]
+    assert json.loads(refused.stdout)["decision"] == "block" and refused.compaction_refused
+    assert "Save open items as threads, then compact" in reason and "Compact without saving" in reason
+    assert "line t1" in reason and "line t2" not in reason
+    again = pre_compact(found, "manual", refused_last=True, offers_saving=True)
+    assert not again.compaction_refused
+    assert "Open threads: 2" in again.stdout and SESSION in again.stdout and "line t2" in again.stdout
+
+
+def test_a_manual_compaction_is_refused_even_with_no_thread_only_noted() -> None:
+    """Open items may be ideas not yet noted at all, so the offer is made whatever the threads."""
+    refused = pre_compact(SessionThreads((SESSION,), ()), "manual", refused_last=False, offers_saving=True)
+    assert refused.compaction_refused and "thread(s) only noted:" not in json.loads(refused.stdout)["reason"]
+
+
+def test_with_the_option_off_a_manual_compaction_goes_ahead_with_summary_instructions() -> None:
+    found = SessionThreads((SESSION,), (a_thread("t1", NOTED),))
+    answer = pre_compact(found, "manual", refused_last=False, offers_saving=False)
+    assert not answer.compaction_refused and "not yet a thread" in answer.stdout
 
 
 def test_an_automatic_compaction_is_never_refused_and_a_non_steward_session_is_left_alone() -> None:
     found = SessionThreads((SESSION,), (a_thread("t1", NOTED),))
-    automatic = pre_compact(found, "auto", None)
-    assert automatic.blocked_fingerprint is None and "not yet a thread" in automatic.stdout
-    assert pre_compact(SessionThreads((), ()), "manual", None).stdout == ""
-    assert "Keep each open thread" not in pre_compact(SessionThreads((SESSION,), ()), "manual", None).stdout
+    automatic = pre_compact(found, "auto", refused_last=False, offers_saving=True)
+    assert not automatic.compaction_refused and "not yet a thread" in automatic.stdout
+    assert pre_compact(SessionThreads((), ()), "manual", refused_last=False, offers_saving=True).stdout == ""
+    summary = pre_compact(SessionThreads((SESSION,), ()), "manual", refused_last=True, offers_saving=True).stdout
+    assert "Keep each open thread" not in summary
 
 
 def test_after_compaction_the_session_is_told_its_steward_sessions_and_open_threads() -> None:
     answer = json.loads(after_compaction_context(SessionThreads((SESSION,), (a_thread("t1", NOTED), a_thread("t2", CLOSED)))))
     context = answer["hookSpecificOutput"]["additionalContext"]
     assert answer["hookSpecificOutput"]["hookEventName"] == "SessionStart"
-    assert SESSION in context and "Open threads: 1 (1 only noted)" in context and "line t1" in context and "line t2" not in context
+    assert SESSION in context and "Open threads: 1" in context and "line t1" in context and "line t2" not in context
     assert after_compaction_context(SessionThreads((), ())) == ""
 
 
@@ -363,7 +375,7 @@ def command_line(tmp_path: Path, log: RoutingLog) -> Callable[..., int]:
     for _ in range(10):
         mint()  # past the identifiers the fixture's log already used
 
-    def run(*argv: str, environment: dict[str, str] | None = None, stdin: str = "") -> int:
+    def run(*argv: str, environment: dict[str, str] | None = None, stdin: str = "", offers_saving: bool = True) -> int:
         return cli.main(
             list(argv),
             now=lambda: NOW,
@@ -372,6 +384,7 @@ def command_line(tmp_path: Path, log: RoutingLog) -> Callable[..., int]:
             root=tmp_path / "steward",
             environment={"CLAUDE_CODE_SESSION_ID": HARNESS} if environment is None else environment,
             stdin=io.StringIO(stdin),
+            offers_saving=lambda: offers_saving,
         )
 
     return run
@@ -382,7 +395,7 @@ def test_the_command_line_notes_records_counts_and_lists(command_line: Callable[
     assert command_line(*common, "note", "--request", REQUEST, "--line", "Group by the work", "--context", "message 3") == 0
     thread = capsys.readouterr().out.split()[2]
     assert command_line(*common, "count") == 0
-    assert capsys.readouterr().out == "Open threads: 1 (1 only noted)\n"
+    assert capsys.readouterr().out == "Open threads: 1\n"
     record = ("record", "--request", REQUEST, "--thread", thread, "--as", "backlog-item", "--identifier", "group-by-the-work")
     assert command_line(*common, *record) == cli.EXIT_REFUSED
     assert "--repository" in capsys.readouterr().err
@@ -392,7 +405,7 @@ def test_the_command_line_notes_records_counts_and_lists(command_line: Callable[
     capsys.readouterr()
     assert command_line(*common, "list") == 0
     listed = capsys.readouterr().out
-    assert listed.startswith("Open threads: 1 (1 only noted)") and "Another" in listed and "Group by the work" not in listed
+    assert listed.startswith("Open threads: 1\n") and "Another" in listed and "Group by the work" not in listed
     assert command_line("list", "--request", REQUEST, environment={}) == 0
     assert "Another" in capsys.readouterr().out
     closing = ("close", "--request", REQUEST, "--thread", thread, "--reason", "r")
@@ -418,6 +431,10 @@ def test_the_hooks_answer_from_the_sessions_threads_and_a_failure_is_never_a_blo
     assert command_line("hook", "claude-code-pre-compact", stdin=given) == 0
     assert json.loads(capsys.readouterr().out)["decision"] == "block"
     assert command_line("hook", "claude-code-pre-compact", stdin=given) == 0
+    assert "Keep me" in capsys.readouterr().out
+    assert command_line("hook", "claude-code-pre-compact", stdin=given) == 0
+    assert json.loads(capsys.readouterr().out)["decision"] == "block"
+    assert command_line("hook", "claude-code-pre-compact", stdin=given, offers_saving=False) == 0
     assert "Keep me" in capsys.readouterr().out
     assert command_line("hook", "claude-code-session-start", stdin=json.dumps({"session_id": HARNESS, "source": "compact"})) == 0
     assert "Keep me" in json.loads(capsys.readouterr().out)["hookSpecificOutput"]["additionalContext"]

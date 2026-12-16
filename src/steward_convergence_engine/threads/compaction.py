@@ -2,15 +2,16 @@
 
 Claude Code runs a PreCompact hook before it summarizes a conversation: a `decision: block` refuses the compaction, and
 otherwise the hook's stdout becomes instructions for the summary; a SessionStart hook with the `compact` matcher runs
-after it, and its `additionalContext` is added to the session's context (code.claude.com/docs/en/hooks § PreCompact,
-§ SessionStart, read 2026-12-15). Only a manual compaction is ever refused: an automatic one runs because the context is
-full, and refusing it would trap the session.
+after it, and its `additionalContext` is added to the session's context (Hooks reference, Anthropic,
+https://code.claude.com/docs/en/hooks § PreCompact and § SessionStart, read 2026-12-15). Only a manual compaction is
+ever refused, and only when the group's `other.manual_compaction_offers_saving_threads` is on: an automatic one can be
+Claude Code's recovery at the context limit, where a refusal surfaces as an error.
 """
 
 import json
 from dataclasses import dataclass
 
-from steward_convergence_engine.threads.guard import SessionThreads, threads_fingerprint, threads_listing
+from steward_convergence_engine.threads.guard import SessionThreads, threads_listing
 from steward_convergence_engine.threads.ledger import only_noted, open_threads_line
 
 MANUAL = "manual"
@@ -18,8 +19,8 @@ MANUAL = "manual"
 
 @dataclass(frozen=True, slots=True)
 class PreCompactAnswer:
-    stdout: str  # what the hook prints: a block, instructions for the summary, or nothing
-    blocked_fingerprint: str | None  # the noted threads a refusal was given over, to remember; None when not refused
+    stdout: str  # what the hook prints: a refusal, instructions for the summary, or nothing
+    compaction_refused: bool  # to remember, so the next manual compaction goes ahead
 
 
 def _summary_instructions(found: SessionThreads) -> str:
@@ -37,21 +38,28 @@ def _summary_instructions(found: SessionThreads) -> str:
     return "\n".join(lines)
 
 
-def pre_compact(found: SessionThreads, trigger: str, last_blocked_fingerprint: str | None) -> PreCompactAnswer:
-    """Refuse a manual compaction once over the threads only noted, so they are recorded while their context is whole;
-    otherwise tell the summary what to keep. Nothing for a session that used no steward session."""
-    if not found.session_uuids:
-        return PreCompactAnswer("", None)
+def _refusal(found: SessionThreads) -> str:
     noted = only_noted(found.threads)
-    fingerprint = threads_fingerprint(found.threads)
-    if noted and trigger == MANUAL and fingerprint != last_blocked_fingerprint:
-        reason = (
-            f"{len(noted)} steward thread(s) are only noted; record each with the context another session needs to resume it "
-            "(`task threads -- record`), or close it (`task threads -- close`), before compacting. Compacting again without "
-            "a change goes ahead.\n" + threads_listing(noted)
-        )
-        return PreCompactAnswer(json.dumps({"decision": "block", "reason": reason}), fingerprint)
-    return PreCompactAnswer(_summary_instructions(found), None)
+    reason = (
+        "Before compacting, choose one:\n"
+        "1. Save open items as threads, then compact: note every ask or side idea not yet a thread (`task threads -- note`), "
+        "and record (`task threads -- record`) or close (`task threads -- close`) each thread only noted.\n"
+        "2. Compact without saving: compact again now, and it goes ahead."
+    )
+    if noted:
+        reason += f"\n{len(noted)} thread(s) only noted:\n" + threads_listing(noted)
+    return json.dumps({"decision": "block", "reason": reason})
+
+
+def pre_compact(found: SessionThreads, trigger: str, refused_last: bool, offers_saving: bool) -> PreCompactAnswer:
+    """Refuse a manual compaction, offering to save open items as threads first or to compact without saving, when the
+    group's option is on and the last manual compaction was not refused already; otherwise tell the summary what to keep.
+    Nothing for a session that used no steward session."""
+    if not found.session_uuids:
+        return PreCompactAnswer("", False)
+    if trigger == MANUAL and offers_saving and not refused_last:
+        return PreCompactAnswer(_refusal(found), True)
+    return PreCompactAnswer(_summary_instructions(found), False)
 
 
 def after_compaction_context(found: SessionThreads) -> str:

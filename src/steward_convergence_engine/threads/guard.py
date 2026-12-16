@@ -7,7 +7,6 @@ closed (`guideline:threads` § The Stop Guard). The compaction hooks read the sa
 Effects: reads the session's bindings and the request logs they name.
 """
 
-import hashlib
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -85,12 +84,6 @@ def noted_threads(root: Path, session_id: str) -> list[Obligation]:
         return []
     destinations = read_steward_vocabulary(DESTINATIONS_REGISTRY)
     return [thread_obligation(thread, destinations) for thread in noted]
-
-
-def threads_fingerprint(threads: Sequence[Thread]) -> str:
-    """One value that changes whenever the set of threads only noted changes. Pure."""
-    keys = sorted(thread.thread_uuid for thread in only_noted(threads))
-    return hashlib.sha256("\n".join(keys).encode("utf-8")).hexdigest()
 
 
 def threads_listing(threads: Sequence[Thread]) -> str:

@@ -34,8 +34,8 @@ The command a steward session calls to keep its threads: `steward-threads` (`tas
 | `merged` | `--request`, `--thread`, `--merged-in` (the pull request or commit) | Refused unless the thread is `recorded`. Writes and commits `thread-merged` | the thread and the event's `event_uuid` |
 | `close` | `--request`, `--thread`, `--reason` | Refused unless the thread is `noted` or `recorded`. Writes and commits `thread-closed` | the thread and the event's `event_uuid` |
 | `list` | `--request`, optionally | Reads, changing nothing. Without `--request`, this harness session's threads; with it, every thread of that request, whichever session noted it | the open-threads line, then each open thread: its state, line, identifiers and context |
-| `count` | none | Reads this harness session's threads | the open-threads line, `Open threads: N (M only noted)` |
-| `hook claude-code-pre-compact` | the hook's input on stdin | Claude Code's PreCompact hook (`guideline:threads` § Before Compaction) | a `decision: block` with its reason, or the instructions for the summary, or nothing |
+| `count` | none | Reads this harness session's threads | the open-threads line, `Open threads: N` |
+| `hook claude-code-pre-compact` | the hook's input on stdin | Claude Code's PreCompact hook (`guideline:threads` § Before Compaction); reads `other.manual_compaction_offers_saving_threads` | a `decision: block` whose reason offers the two options, or the instructions for the summary, or nothing |
 | `hook claude-code-session-start` | the hook's input on stdin | Claude Code's SessionStart hook, matcher `compact` | `hookSpecificOutput.additionalContext` naming the steward sessions and open threads, or nothing |
 
 `note`, `record`, `merged` and `close` also bind the harness session to the steward session and the request log, in `.steward-threads/sessions/` of the steward's checkout (`guideline:threads` § The Stop Guard); `list` without `--request` and `count` read that binding, in the checkout and its worktrees. The harness session is `$CLAUDE_CODE_SESSION_ID`, or else `$OPENCODE_SESSION_ID`, the variables each harness sets for its shell commands. Claude Code sets `CLAUDE_CODE_SESSION_ID` "automatically to the current session ID in Bash and PowerShell tool subprocesses" (Environment variables § Variables, Anthropic, https://code.claude.com/docs/en/env-vars, read 2026-12-15). OpenCode's shell tool sets `OPENCODE_SESSION_ID` to the session's ID for each command (OpenCode source, `packages/core/src/tool/plugin/shell.ts`, tag `v2.4.4`, https://github.com/anomalyco/opencode/blob/v2.4.4/packages/core/src/tool/plugin/shell.ts). The hooks' input and output are Claude Code's (Hooks reference, Anthropic, https://code.claude.com/docs/en/hooks § PreCompact and § SessionStart, read 2026-12-15). The stop guard's condition, `noted-threads`, is `steward_convergence_engine.threads.guard:noted_threads`, declared in `.engine-stop-guard.yaml`.
@@ -55,7 +55,7 @@ $ task threads -- --session-uuid 6b1e0f4c-2d8a-4f53-9c71-e3a85d20b4f6 note --req
     --line "Group new asks by the work they touch" --context "the member's third message, while routing the booking ask"
 noted thread 01938a6f-0a11-7c3e-9d2b-3f4e5a6b7c8d in request 01938a6e-5c2f-7b1d-9e44-2f6a1c0b7d31
 $ task threads -- count
-Open threads: 1 (1 only noted)
+Open threads: 1
 $ task threads -- --session-uuid 6b1e0f4c-2d8a-4f53-9c71-e3a85d20b4f6 record --request 01938a6e-5c2f-7b1d-9e44-2f6a1c0b7d31 \
     --thread 01938a6f-0a11-7c3e-9d2b-3f4e5a6b7c8d --as backlog-item --identifier grouping-by-the-work --repository steward-convergence-engine
 recorded thread 01938a6f-0a11-7c3e-9d2b-3f4e5a6b7c8d (01938a6f-2b40-7e1a-8c3d-4e5f6a7b8c9d)
