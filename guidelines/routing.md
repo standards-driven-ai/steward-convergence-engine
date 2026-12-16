@@ -78,8 +78,6 @@ How the steward turns a conversation into asks, routes each to the engine that p
 
 ## Acting Only as the Steward
 
-Draft until `decision:2026-12-15-a-steward-session-acts-only-as-the-steward` is ratified.
-
 - A steward session acts only as the steward: it receives, routes and tracks asks, and the session of the repository that owns each result does the work.
 - It never edits, commits or ratifies another repository's own content, and never merges there unless the group has set `other.pull_requests_merged_by` to `steward` (`guideline:merging-and-changes` § Who Merges). Its own operational records, the request log and the message queue in the group workspace, are the exception: its tools commit them (`guideline:merging-and-changes` § What the Steward Commits Directly).
 - It briefs no agent outside the request log (§ Routing Automatically). Every ask, the kernel's and the standards repository's included, is opened, routed and tracked through its tools.

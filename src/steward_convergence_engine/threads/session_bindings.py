@@ -24,7 +24,7 @@ from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 STATE_DIRECTORY = ".steward-threads"
 _SESSIONS = "sessions"
 _SELF_IGNORE = "# Written by steward-threads; this machine's only, never committed.\n*\n"
-# The variables a harness sets for its shell commands: Claude Code's, then OpenCode's (`guideline:harness-support`).
+# The variables a harness sets for its shell commands: Claude Code's, then OpenCode's (`pattern:steward-threads-commands`).
 HARNESS_SESSION_VARIABLES = ("CLAUDE_CODE_SESSION_ID", "OPENCODE_SESSION_ID")
 
 
