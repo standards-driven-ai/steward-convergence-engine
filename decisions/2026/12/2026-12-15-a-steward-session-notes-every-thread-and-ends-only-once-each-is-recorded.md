@@ -93,7 +93,7 @@ Compaction differs from a stop in one way that decides the hook: an automatic co
 - The steward has a new tool, `steward-threads` (`task threads`), four new request-log event kinds, and two registries, `registry:thread-states` and `registry:thread-destinations`.
 - `.engine-stop-guard.yaml` declares `noted-threads`; `.claude/settings.json` gains a PreCompact hook and a SessionStart hook with the `compact` matcher, which the kernel's installer keeps (the kernel's `guideline:stop-guard` § Installing: other handlers are kept).
 - `pattern:acting-as-the-steward` notes threads as they come up and ends each reply with the count.
-- OpenCode has the guard but no compaction hook yet (`backlog:threads-in-opencode-before-compaction`).
+- OpenCode has the guard and a plugin that adds the summary instructions to each compaction, which cannot refuse one; whether its summaries keep them is still open (`backlog:threads-in-opencode-before-compaction`).
 - A kernel change would serve every engine better: a harness-neutral pre-compaction check that asks the same conditions as the stop guard. It is passed on as a request note in this request's report to the steward, not made here.
 
 ## Authors and Contributors
