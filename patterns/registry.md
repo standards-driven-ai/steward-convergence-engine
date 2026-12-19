@@ -15,3 +15,4 @@ This engine's patterns: the shapes and procedures a session applies, each under 
 | `pattern:acting-as-the-steward` | Acting as the Steward |
 | `pattern:steward-route-commands` | The steward-route Commands |
 | `pattern:request-log-event` | A Request-Log Event |
+| `pattern:steward-threads-commands` | The steward-threads Commands |

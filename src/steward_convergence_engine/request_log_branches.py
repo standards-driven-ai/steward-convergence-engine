@@ -2,8 +2,9 @@
 
 The steward writes and commits each request's log in its own worktree of the group workspace, on that request's side
 branch, so the member's checkout is never disturbed. The side branch is the request's pull request,
-merged with a merge commit (`guideline:reception-and-the-request-log` § The Request Log); nothing here merges, rebases
-or pushes.
+merged with a merge commit (`guideline:reception-and-the-request-log` § The Request Log). A side branch whose every commit
+is already on the default branch has merged: the next write starts it again from there, so it goes in a new pull request
+(§ The Request Log). Nothing here fetches, merges into the default branch, rebases or pushes.
 
 Effects: runs git in the group workspace.
 """
@@ -47,14 +48,26 @@ def local_branch_name(default_branch: str) -> str:
     return default_branch.removeprefix("origin/")
 
 
-def side_branch_name(request: str) -> str:
-    require_request_uuid(request)
-    return f"{SIDE_BRANCH_PREFIX}{request}"
+def side_branch_name(request_uuid: str) -> str:
+    require_request_uuid(request_uuid)
+    return f"{SIDE_BRANCH_PREFIX}{request_uuid}"
 
 
-def open_side_branch(workspace_root: Path, request: str, default_branch: str) -> SideBranch:
-    """The steward's worktree on the request's side branch, made from the default branch the first time."""
-    branch = side_branch_name(request)
+def _merged_into(checkout: Path, branch: str, default: str) -> str | None:
+    """The default branch, remote-tracking first, that already holds every commit of the side branch; None while the side
+    branch holds a commit the default branch lacks."""
+    for ref in (f"refs/remotes/origin/{default}", f"refs/heads/{default}"):
+        if _git(checkout, "rev-parse", "--verify", "-q", ref).returncode != 0:
+            continue
+        if _git(checkout, "merge-base", "--is-ancestor", f"refs/heads/{branch}", ref).returncode == 0:
+            return ref
+    return None
+
+
+def open_side_branch(workspace_root: Path, request_uuid: str, default_branch: str) -> SideBranch:
+    """The steward's worktree on the request's side branch, made from the default branch the first time, and started
+    again from it once the side branch has merged."""
+    branch = side_branch_name(request_uuid)
     default = local_branch_name(default_branch)
     worktree = workspace_root / WORKTREES_DIRECTORY / branch.replace("/", "-")
     if _git(workspace_root, "check-ignore", "-q", str(worktree)).returncode != 0:
@@ -66,10 +79,22 @@ def open_side_branch(workspace_root: Path, request: str, default_branch: str) ->
         checked_out = _output(worktree, "symbolic-ref", "-q", "--short", "HEAD")
         if checked_out != branch:
             raise StewardWorktreeRefused(f"{worktree} has {checked_out or 'a detached HEAD'} checked out, not {branch}")
+        merged_into = _merged_into(workspace_root, branch, default)
+        if merged_into is not None:
+            moved = _git(worktree, "merge", "--ff-only", "-q", merged_into)
+            if moved.returncode != 0:
+                raise StewardWorktreeRefused(f"{branch} has merged but cannot start again from {merged_into}: {moved.stderr.strip()}")
         return SideBranch(workspace_root, worktree, branch, default)
     _git(workspace_root, "worktree", "prune")
     exists = _git(workspace_root, "rev-parse", "--verify", "-q", f"refs/heads/{branch}").returncode == 0
-    made = _git(workspace_root, "worktree", "add", "-q", str(worktree), *([branch] if exists else ["-b", branch, default]))
+    merged_into = _merged_into(workspace_root, branch, default) if exists else None
+    if not exists:
+        start = ["-b", branch, default]
+    elif merged_into is not None:
+        start = ["-B", branch, merged_into]  # every commit of the branch is on merged_into, so nothing is lost
+    else:
+        start = [branch]
+    made = _git(workspace_root, "worktree", "add", "-q", str(worktree), *start)
     if made.returncode != 0:
         raise StewardWorktreeRefused(f"the steward's worktree {worktree} cannot be made: {made.stderr.strip()}")
     return SideBranch(workspace_root, worktree, branch, default)

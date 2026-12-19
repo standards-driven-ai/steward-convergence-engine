@@ -58,19 +58,19 @@ def require_steward_session(log: RoutingLog) -> str:
     return require_session_uuid(log.session_uuid)
 
 
-def write_event(log: RoutingLog, request: str, fields: dict[str, Any]) -> str:
+def write_event(log: RoutingLog, request_uuid: str, fields: dict[str, Any]) -> str:
     """Write one event, stamped with the session, the host and the time, and commit it. Returns its event UUID."""
     stamp = {"session_uuid": log.session_uuid, "host_uuid": log.host_uuid, "occurred_at": _utc(log.now())}
     event = {"event_uuid": log.mint(), **fields, **stamp}
-    path = add_event(log.log_root, request, event)
-    log.commit([path], f"Request log: {event['event_kind']} for request {request}")
+    path = add_event(log.log_root, request_uuid, event)
+    log.commit([path], f"Request log: {event['event_kind']} for request {request_uuid}")
     return str(event["event_uuid"])
 
 
-def require_opened_request(log: RoutingLog, request: str) -> list[dict[str, Any]]:
-    events = [event.fields for event in read_events(log.log_root, request)]
+def require_opened_request(log: RoutingLog, request_uuid: str) -> list[dict[str, Any]]:
+    events = [event.fields for event in read_events(log.log_root, request_uuid)]
     if not any(fields["event_kind"] == REQUEST_OPENED for fields in events):
-        raise InvalidArgument(f"request {request} was never opened in this request log; open it first")
+        raise InvalidArgument(f"request {request_uuid} was never opened in this request log; open it first")
     return events
 
 
@@ -89,21 +89,21 @@ def _chosen(producers: list[RoutableEngine], engine: str, result_kind: str) -> R
     return chosen
 
 
-def open_request(log: RoutingLog, request: str, intent_summary: str, participant_member_uuids: list[str], conversation: str) -> str:
+def open_request(log: RoutingLog, request_uuid: str, intent_summary: str, participant_member_uuids: list[str], conversation: str) -> str:
     """Open a request, minted by the caller so its log can be opened first: its first event. Returns the request."""
     require_steward_session(log)
-    require_request_uuid(request)
+    require_request_uuid(request_uuid)
     if not participant_member_uuids:
         raise InvalidArgument("a request has at least one participant (--participant member_uuid)")
     fields = {
         "event_kind": REQUEST_OPENED,
-        "request": request,
+        "request": request_uuid,
         "intent_summary": _text("--summary", intent_summary),
         "participant_member_uuids": [require_member_uuid("--participant", member) for member in participant_member_uuids],
         "conversation": _text("--conversation", conversation),
     }
-    write_event(log, request, fields)
-    return request
+    write_event(log, request_uuid, fields)
+    return request_uuid
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,8 +116,8 @@ class Confirmation:
 
 @dataclass(frozen=True, slots=True)
 class RoutingDecision:
-    request: str
-    ask: str | None  # None for a new ask, whose identifier is minted
+    request_uuid: str
+    ask_identifier: str | None  # None for a new ask, whose identifier is minted
     asked_in_members_words: str
     restated_intent: str
     result_kind: str
@@ -130,17 +130,17 @@ class RoutingDecision:
 @dataclass(frozen=True, slots=True)
 class RecordedDecision:
     event_uuid: str
-    ask: str
+    ask_identifier: str
     engines_producing_kind: tuple[str, ...]
 
 
 def _classified_ask(log: RoutingLog, decision: RoutingDecision) -> dict[str, Any]:
     """The fields every classification of an ask records, checked."""
-    ask = decision.ask or log.mint()
-    require_ask_identifier(ask)
+    ask_identifier = decision.ask_identifier or log.mint()
+    require_ask_identifier(ask_identifier)
     fields: dict[str, Any] = {
-        "request": decision.request,
-        "ask": ask,
+        "request": decision.request_uuid,
+        "ask": ask_identifier,
         "asked_in_members_words": _text("--asked", decision.asked_in_members_words),
         "restated_intent": _text("--restated", decision.restated_intent),
         "classified_result_kind": _text("--result-kind", decision.result_kind),
@@ -166,12 +166,12 @@ def record_routing(log: RoutingLog, engines: list[RoutableEngine], decision: Rou
     Refused when the engine chosen does not produce the kind. A confirmation is recorded when the member gave one;
     routing never waits for it (`decision:2026-12-09-sharing-an-asks-restatement-is-an-option-that-never-holds-routing`)."""
     require_steward_session(log)
-    require_opened_request(log, decision.request)
+    require_opened_request(log, decision.request_uuid)
     classified = _classified_ask(log, decision)
     try:
         producers = _producers(engines, decision.result_kind)
     except NoEngineProducesKind as error:
-        event_uuid = write_event(log, decision.request, {"event_kind": UNPRODUCED_KIND, **classified})
+        event_uuid = write_event(log, decision.request_uuid, {"event_kind": UNPRODUCED_KIND, **classified})
         raise NoEngineProducesKind(
             f"{error}: recorded as unproduced ({event_uuid}); bring the ask to the member (supply the result, change the ask, "
             "defer it, or bring an engine online)"
@@ -181,12 +181,12 @@ def record_routing(log: RoutingLog, engines: list[RoutableEngine], decision: Rou
     _chosen(producers, decision.engine, decision.result_kind)
     produced_by = [producer.engine_slug for producer in producers]
     fields = {"event_kind": ROUTING_DECISION, **classified, "engine": decision.engine, "engines_producing_kind": produced_by}
-    return RecordedDecision(write_event(log, decision.request, fields), classified["ask"], tuple(produced_by))
+    return RecordedDecision(write_event(log, decision.request_uuid, fields), classified["ask"], tuple(produced_by))
 
 
 @dataclass(frozen=True, slots=True)
 class RoutingCorrection:
-    request: str
+    request_uuid: str
     corrects_event_uuid: str  # the routing decision corrected
     result_kind: str
     engine: str
@@ -197,17 +197,17 @@ class RoutingCorrection:
 def correct_routing(log: RoutingLog, engines: list[RoutableEngine], correction: RoutingCorrection) -> str:
     """Record a member's correction of a routing decision: the misroute record. Returns the correction's event UUID."""
     require_steward_session(log)
-    events = require_opened_request(log, correction.request)
+    events = require_opened_request(log, correction.request_uuid)
     decisions = (fields for fields in events if fields["event_kind"] == ROUTING_DECISION)
     corrected = next((fields for fields in decisions if fields["event_uuid"] == correction.corrects_event_uuid), None)
     if corrected is None:
-        raise InvalidArgument(f"request {correction.request} has no routing decision {correction.corrects_event_uuid}")
+        raise InvalidArgument(f"request {correction.request_uuid} has no routing decision {correction.corrects_event_uuid}")
     _chosen(_producers(engines, correction.result_kind), correction.engine, correction.result_kind)
     if (correction.result_kind, correction.engine) == (corrected["classified_result_kind"], corrected["engine"]):
         raise InvalidArgument("the correction routes the ask exactly as the decision did; nothing is corrected")
     fields = {
         "event_kind": ROUTING_CORRECTION,
-        "request": correction.request,
+        "request": correction.request_uuid,
         "ask": corrected["ask"],
         "corrects_event_uuid": correction.corrects_event_uuid,
         "was": {"result_kind": corrected["classified_result_kind"], "engine": corrected["engine"]},
@@ -215,4 +215,4 @@ def correct_routing(log: RoutingLog, engines: list[RoutableEngine], correction: 
         "reason": _text("--reason", correction.reason),
         "corrected_by_member_uuid": require_member_uuid("--corrected-by", correction.corrected_by_member_uuid),
     }
-    return write_event(log, correction.request, fields)
+    return write_event(log, correction.request_uuid, fields)

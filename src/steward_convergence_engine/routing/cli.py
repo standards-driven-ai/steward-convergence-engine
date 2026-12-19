@@ -131,14 +131,13 @@ def main(
                     print(f"steward-route: give {flags} together", file=sys.stderr)
                     return EXIT_REFUSED
         session_uuid = arguments.session_uuid or (mint_session() if arguments.command == "open" else "")
-        request = mint() if arguments.command == "open" else arguments.request
-        request_log = open_log(request)
+        request_uuid = mint() if arguments.command == "open" else arguments.request
+        request_log = open_log(request_uuid)
         log = RoutingLog(request_log.log_root, session_uuid, host_uuid(), now, mint, request_log.commit)
         if arguments.command == "open":
-            open_request(log, request, arguments.summary, arguments.participant, arguments.conversation)
-            print(
-                f"opened request {request} in {log.log_root}\nsession {session_uuid}: pass --session-uuid {session_uuid} to later commands"
-            )
+            open_request(log, request_uuid, arguments.summary, arguments.participant, arguments.conversation)
+            print(f"opened request {request_uuid} in {log.log_root}")
+            print(f"session {session_uuid}: pass --session-uuid {session_uuid} to later commands")
         elif arguments.command == "record":
             second = SecondClassification(arguments.second_kind, arguments.second_classifier) if arguments.second_kind else None
             confirmation = Confirmation(arguments.confirmed_by, arguments.confirmation) if arguments.confirmed_by else None
@@ -155,7 +154,7 @@ def main(
             )
             recorded = record_routing(log, engines, decision)
             print(
-                f"routed ask {recorded.ask} ({arguments.result_kind}) to {arguments.engine}; "
+                f"routed ask {recorded.ask_identifier} ({arguments.result_kind}) to {arguments.engine}; "
                 f"engines producing it: {', '.join(recorded.engines_producing_kind)}; decision {recorded.event_uuid}\n"
                 f"report it to the member: ask, result kind, engine, and why: {arguments.reason}"
             )

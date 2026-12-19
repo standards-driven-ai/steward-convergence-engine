@@ -20,3 +20,4 @@ The steward's standards: what a session follows to do the steward's usual work, 
 | `guideline:initialization-and-installs` | Initialization and Installs |
 | `guideline:merging-and-changes` | Merging and Changes |
 | `guideline:queues-efforts-and-stalls` | Queues, Efforts and Stalls |
+| `guideline:threads` | Threads: No Ask or Side Idea Is Lost |

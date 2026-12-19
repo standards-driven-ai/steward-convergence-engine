@@ -1,0 +1,40 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a27ce8-4b3e-77ef-8f51-495fb46eb85d
+ran_at: 2026-12-16T03:31:00Z
+branch: steward-threads
+mode: agentic
+reviewed_head: 6d45cbe1bb5d994ee31ce46ae7693ab34e92d9c8
+reviewed_since: f7dd8649160ed8e934e9e960d75cb1eab3ee33bf
+lint:
+  findings:
+    DECISION_PRINCIPLES: 1
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: standards-conformance, class: violation, note: "thread_obligation, documented pure, read registry:thread-destinations through record_command; the destinations are now an argument, read once in noted_threads (4f401d3)."}
+  - {by: standards-conformance, class: violation, note: "The --as list read from the registry was untested; tests added for every value, a given set, a missing registry, and no read when nothing is noted (4f401d3)."}
+  - {by: standards-conformance, class: violation, note: "Thread qualified its request but BoundRequestLog and the operations' parameters stayed bare; renamed request_uuid and thread_uuid, binding key kept (4f401d3). The repository-wide split is ST-Q8."}
+  - {by: standards-conformance, class: advisory, note: "The ledger comment covered only thread_uuid; it now covers both fields (4f401d3)."}
+  - {by: intake-completeness, class: violation, note: "The OpenCode pre-compaction row said deferred before the ratifier agreed; now a proposed deferral awaiting ST-Q7."}
+  - {by: intake-completeness, class: violation, note: "ST-Q7 left a concrete plugin unbuilt without naming an impediment; ST-Q7 now states it (the battery's last run) and offers building it here."}
+  - {by: intake-completeness, class: violation, note: "ST-Q7 named no owners checked; it now names stop-guard § Compaction and harness-support note 2."}
+  - {by: intake-completeness, class: advisory, note: "ST-Q3 asked a choice the draft Decision already makes; narrowed to the second request-log pull request."}
+  - {by: intake-completeness, class: advisory, note: "The guard report said no third run; it now records run 3."}
+  - {by: decision-retrospective, class: advisory, note: "Run 2's log took reviewed_head 893b01d by default while the run reviewed f7dd864; run 3 re-reviewed from f7dd864 and this log passes --head. Noted in the description's guard report."}
+  - {by: decision-retrospective, class: advisory, note: "The bare-in-events, qualified-in-code naming split was stated only in a code comment; raised as ST-Q8."}
+  - {by: ratification-backing, class: advisory, note: "ST-Q6 called a draft rule settled; now proposed, with the three reworded Decisions asked to be ratified as they stand."}

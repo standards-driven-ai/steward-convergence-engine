@@ -50,6 +50,11 @@ tasks:
     cmds:
       - uv run --frozen steward-route {{.CLI_ARGS}}
 
+  threads:
+    desc: "The steward session's threads, so no ask or side idea is lost (task threads -- --session-uuid … note|record|merged|close|list|count …; task threads -- --help)"
+    cmds:
+      - uv run --frozen steward-threads {{.CLI_ARGS}}
+
   pre-commit:
     desc: Everything the pre-commit hook runs
     cmds:

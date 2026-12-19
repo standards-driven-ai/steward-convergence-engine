@@ -15,9 +15,14 @@ from convergence_engine_kernel.group_configuration.settings import GroupConfigur
 from convergence_engine_kernel.machine_settings import set_group_workspace
 
 from steward_convergence_engine.configuration.preferences import (
+    COMPACT_WITHOUT_SAVING,
+    MANUAL_COMPACTION,
     PULL_REQUESTS_MERGED_BY,
+    REFUSE,
     REVIEW_CHANGES_AND_ASSUMPTIONS,
+    SAVE_THEN_COMPACT,
     SHARE_RESTATED_ASKS,
+    manual_compaction_in,
     options_with_the_stewards,
     pull_requests_merged_by_in,
     read_steward_preferences,
@@ -92,6 +97,21 @@ def test_who_merges_is_an_other_tier_option_the_maintainer_by_default() -> None:
         configuration({GROUP_CONFIGURATION_FILE: {"engines": {"steward": {"other": {"pull_requests_merged_by": "anyone"}}}}})
 
 
+def test_a_manual_compaction_refuses_by_default_and_a_members_own_value_wins_for_that_member() -> None:
+    options = options_with_the_stewards(STEWARD_ROOT)
+    assert options[MANUAL_COMPACTION].tier == "other"
+    assert set(options[MANUAL_COMPACTION].values) == {REFUSE, SAVE_THEN_COMPACT, COMPACT_WITHOUT_SAVING}
+    assert manual_compaction_in(configuration({}), None) == REFUSE
+    group = {"engines": {"steward": {"other": {"manual_compaction": SAVE_THEN_COMPACT}}}}
+    assert manual_compaction_in(configuration({GROUP_CONFIGURATION_FILE: group}), MEMBER) == SAVE_THEN_COMPACT
+    own = {"engines": {"steward": {"other": {"manual_compaction": COMPACT_WITHOUT_SAVING}}}}
+    members = {GROUP_CONFIGURATION_FILE: {**group, "members": {MEMBER: own}}}
+    assert manual_compaction_in(configuration(members), MEMBER) == COMPACT_WITHOUT_SAVING
+    assert manual_compaction_in(configuration(members), None) == SAVE_THEN_COMPACT
+    with pytest.raises(MalformedRecord):
+        configuration({GROUP_CONFIGURATION_FILE: {"engines": {"steward": {"other": {"manual_compaction": "never"}}}}})
+
+
 def test_a_members_own_setting_of_who_merges_is_refused_as_the_groups_alone() -> None:
     member_settings = {"engines": {"steward": {"other": {"pull_requests_merged_by": "maintainer"}}}}
     files = {GROUP_CONFIGURATION_FILE: {"members": {MEMBER: member_settings}}}
@@ -141,6 +161,7 @@ def test_a_machine_naming_no_group_workspace_gives_the_defaults_and_the_command_
     preferences = read_steward_preferences(STEWARD_ROOT)
     assert (preferences.review_changes_and_assumptions, preferences.share_restated_asks) == (True, False)
     assert preferences.pull_requests_merged_by == "maintainer"
+    assert preferences.manual_compaction == REFUSE
     assert preferences.unresolved is not None and "engine-config machine set-group-workspace" in preferences.unresolved
 
 

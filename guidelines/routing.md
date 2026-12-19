@@ -12,6 +12,7 @@ governed_by:
   - {record_kind: decision, record_uuid: 084cd483-12ee-4a30-a75a-f029fdc8ae5d, record_title: "Misroutes are recorded locally by default, and nothing is sent unless the group opts in"}
   - {record_kind: decision, record_uuid: db7b876a-1c84-4a06-a5e8-f419bf18d853, record_title: "Routing is checked against a corpus of expected routings and a second classifier, kept on evidence"}
   - {record_kind: decision, record_uuid: 85afb468-9423-43f6-a016-2d3cd9ed0bea, record_title: "A change needed in another repository reaches it through the steward"}
+  - {record_kind: decision, record_uuid: fcb43fc7-0496-4ea6-9b3b-365b91f2242c, record_title: "A steward session acts only as the steward, and may look something up while no request is open"}
 ---
 
 # Routing Asks
@@ -74,6 +75,14 @@ How the steward turns a conversation into asks, routes each to the engine that p
 - Between groups, stewards talk to stewards, never to another group's engines.
 - The steward supplies what only coordination can: routing an engine's needs, carrying the entire request, with its intent, into the session that writes the change, integrating several engines' branches into one pull request, and tracking the whole to completion.
 - An engine used directly, without a steward, still works for its own discipline, with fewer capabilities: nothing routes its needs to other engines, and a cross-discipline request has to be split by the person using it.
+
+## Acting Only as the Steward
+
+- A steward session acts only as the steward: it receives, routes and tracks asks, and the session of the repository that owns each result does the work.
+- It never edits, commits or ratifies another repository's own content, and never merges there unless the group has set `other.pull_requests_merged_by` to `steward` (`guideline:merging-and-changes` § Who Merges). Its own operational records, the request log and the message queue in the group workspace, are the exception: its tools commit them (`guideline:merging-and-changes` § What the Steward Commits Directly).
+- It briefs no agent outside the request log (§ Routing Automatically). Every ask, the kernel's and the standards repository's included, is opened, routed and tracked through its tools.
+- While no request is open, it may look something up to answer the member, for example by reading a workspace, changing nothing. A lookup is not an ask and writes no event.
+- Once a request is mixed in (the member asks for something to be done, or a lookup turns into an ask), it returns to steward mode: the request is opened or placed (`guideline:reception-and-the-request-log` § Reception), and every rule here applies.
 
 ## A Change Needed in Another Repository
 

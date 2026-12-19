@@ -76,8 +76,8 @@ def main(
             for name, value in engine_session_environment(session).items():
                 print(f"{name}={shlex.quote(value)}")
         elif arguments.command == "hold":
-            held = take_hold(session.log_root, session.request, session.session_uuid, host_uuid(), now, mint, session.commit)
-            print(f"holds request {session.request} at epoch {held.epoch}")
+            held = take_hold(session.log_root, session.request_uuid, session.session_uuid, host_uuid(), now, mint, session.commit)
+            print(f"holds request {session.request_uuid} at epoch {held.epoch}")
         elif arguments.command == "mail":
             mail = read_engine_mail(session)
             for engine, message_uuid, why in mail.rejected:

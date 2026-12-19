@@ -75,6 +75,59 @@ def test_the_side_branch_is_made_from_the_default_branch_in_an_ignored_worktree(
     assert open_side_branch(workspace, REQUEST, "main") == side
 
 
+def merge_into_main(workspace: Path, branch: str) -> None:
+    """As the request log's pull request merges: by a merge commit on the default branch."""
+    git(workspace, "merge", "-q", "--no-ff", "-m", f"Merge {branch}", branch)
+
+
+def test_a_merged_side_branch_starts_again_from_the_default_branch(workspace: Path) -> None:
+    side = open_side_branch(workspace, REQUEST, "main")
+    write_and_commit(side, "request-log/events/r1/e1.yaml", "a\n")
+    merge_into_main(workspace, side.branch)
+    assert open_side_branch(workspace, REQUEST, "main") == side
+    assert git(side.worktree, "rev-parse", "HEAD") == git(workspace, "rev-parse", "main")
+    write_and_commit(side, "request-log/events/r1/e2.yaml", "b\n")
+    assert git(workspace, "log", "--format=%s", f"main..{side.branch}").splitlines() == ["Request log: request-log/events/r1/e2.yaml"]
+
+
+def test_a_side_branch_with_a_commit_still_to_merge_is_left_where_it_is(workspace: Path) -> None:
+    side = open_side_branch(workspace, REQUEST, "main")
+    write_and_commit(side, "request-log/events/r1/e1.yaml", "a\n")
+    merge_into_main(workspace, side.branch)
+    open_side_branch(workspace, REQUEST, "main")
+    write_and_commit(side, "request-log/events/r1/e2.yaml", "b\n")
+    before = git(side.worktree, "rev-parse", "HEAD")
+    assert open_side_branch(workspace, REQUEST, "main") == side
+    assert git(side.worktree, "rev-parse", "HEAD") == before
+
+
+def test_a_merged_side_branch_without_its_worktree_is_made_again_from_the_default_branch(workspace: Path) -> None:
+    side = open_side_branch(workspace, REQUEST, "main")
+    write_and_commit(side, "request-log/events/r1/e1.yaml", "a\n")
+    git(workspace, "worktree", "remove", str(side.worktree))
+    merge_into_main(workspace, side.branch)
+    again = open_side_branch(workspace, REQUEST, "main")
+    assert git(again.worktree, "rev-parse", "HEAD") == git(workspace, "rev-parse", "main")
+
+
+def test_a_side_branch_merged_on_the_remote_starts_again_from_the_remote_default_branch(workspace: Path, tmp_path: Path) -> None:
+    """The pull request merged on the host: the member's main is behind, origin/main holds the merge."""
+    remote = tmp_path / "remote.git"
+    git(tmp_path, "clone", "-q", "--bare", str(workspace), str(remote))
+    git(workspace, "remote", "add", "origin", str(remote))
+    side = open_side_branch(workspace, REQUEST, "main")
+    write_and_commit(side, "request-log/events/r1/e1.yaml", "a\n")
+    git(workspace, "push", "-q", "origin", side.branch)
+    merged = tmp_path / "merger"
+    git(tmp_path, "clone", "-q", str(remote), str(merged))
+    git(merged, "merge", "-q", "--no-ff", "-m", "Merge the request log", f"origin/{side.branch}")
+    git(merged, "push", "-q", "origin", "main")
+    git(workspace, "fetch", "-q", "origin")
+    assert open_side_branch(workspace, REQUEST, "main") == side
+    assert git(side.worktree, "rev-parse", "HEAD") == git(workspace, "rev-parse", "origin/main")
+    assert git(workspace, "rev-parse", "main") != git(workspace, "rev-parse", "origin/main")
+
+
 @pytest.mark.parametrize(
     "request_identifier", ["booking", "../escape", "0190b8a0-0000-7000-9000-00000000000", "4f1c2a9e-0000-4000-8000-000000000001"]
 )
