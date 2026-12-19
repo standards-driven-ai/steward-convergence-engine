@@ -39,6 +39,7 @@ class BoundRequestLog:
 class SessionBinding:
     request_logs: tuple[BoundRequestLog, ...]
     compaction_refused: bool = False  # the last manual compaction was refused, so the next one goes ahead
+    manual_compaction: str | None = None  # the member's own choice made in this session, applied before it merges
 
 
 def harness_session_id(environment: Mapping[str, str] = os.environ) -> str | None:
@@ -61,11 +62,12 @@ def read_binding(root: Path, harness_session: str) -> SessionBinding:
         raw = load_yaml(path.read_text(encoding="utf-8"))
         logs = tuple(BoundRequestLog(entry["session_uuid"], entry["request"], Path(entry["log_root"])) for entry in raw["request_logs"])
         refused = raw.get("compaction_refused") is True
+        chosen = raw.get("manual_compaction")
     except (YAMLError, KeyError, TypeError) as error:
         raise MalformedRecord(
             f"the session binding {path} cannot be read ({error}); delete it and run any steward-threads command"
         ) from error
-    return SessionBinding(logs, refused)
+    return SessionBinding(logs, refused, None if chosen is None else str(chosen))
 
 
 def _write(root: Path, harness_session: str, binding: SessionBinding) -> None:
@@ -78,6 +80,7 @@ def _write(root: Path, harness_session: str, binding: SessionBinding) -> None:
             for bound in binding.request_logs
         ],
         "compaction_refused": binding.compaction_refused,
+        "manual_compaction": binding.manual_compaction,
     }
     replace_atomically(binding_path(root, harness_session), yaml.safe_dump(document, sort_keys=False))
 
@@ -88,11 +91,19 @@ def bind_request_log(root: Path, harness_session: str, bound: BoundRequestLog) -
         binding = read_binding(root, harness_session)
         if bound in binding.request_logs:
             return
-        _write(root, harness_session, SessionBinding((*binding.request_logs, bound), binding.compaction_refused))
+        _write(root, harness_session, SessionBinding((*binding.request_logs, bound), binding.compaction_refused, binding.manual_compaction))
 
 
 def remember_compaction_refused(root: Path, harness_session: str, refused: bool) -> None:
     """Whether the harness session's last manual compaction was refused (`guideline:threads` § Before Compaction)."""
     with exclusive_lock(root / STATE_DIRECTORY):
         binding = read_binding(root, harness_session)
-        _write(root, harness_session, SessionBinding(binding.request_logs, refused))
+        _write(root, harness_session, SessionBinding(binding.request_logs, refused, binding.manual_compaction))
+
+
+def remember_manual_compaction(root: Path, harness_session: str, value: str) -> None:
+    """The member's own `manual_compaction`, chosen in this session: applied here at once, before the group workspace
+    holds it on its default branch (`guideline:threads` § Before Compaction)."""
+    with exclusive_lock(root / STATE_DIRECTORY):
+        binding = read_binding(root, harness_session)
+        _write(root, harness_session, SessionBinding(binding.request_logs, binding.compaction_refused, value))

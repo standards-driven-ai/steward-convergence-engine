@@ -8,18 +8,25 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 from convergence_engine_kernel.errors import InvalidArgument, KernelDataMissing, MalformedRecord
 from convergence_engine_kernel.grants.workspaces import WORKSPACE_DIRECTORY_VARIABLE
 from convergence_engine_kernel.machine_settings import mint_host_uuid
 from convergence_engine_kernel.stop_guard.conditions import ask_every_condition
 
+from steward_convergence_engine.configuration.preferences import COMPACT_WITHOUT_SAVING, REFUSE, SAVE_THEN_COMPACT
 from steward_convergence_engine.registries import read_steward_vocabulary
 from steward_convergence_engine.routing.group_workspace import RequestLogCheckout
 from steward_convergence_engine.routing.operations import RoutingLog, open_request
 from steward_convergence_engine.routing.request_log import event_kinds, read_events
 from steward_convergence_engine.steward_root import STEWARD_ROOT
 from steward_convergence_engine.threads import cli, guard
-from steward_convergence_engine.threads.compaction import after_compaction_context, opencode_compaction_instructions, pre_compact
+from steward_convergence_engine.threads.compaction import (
+    after_compaction_context,
+    opencode_compaction_instructions,
+    pre_compact,
+    steward_state,
+)
 from steward_convergence_engine.threads.guard import SessionThreads, noted_threads, session_threads, thread_obligation
 from steward_convergence_engine.threads.ledger import (
     CLOSED,
@@ -57,6 +64,7 @@ REQUEST = "0190b8a0-0000-7000-8000-0000000000aa"
 HARNESS = "harness-session-1"
 NOW = datetime.datetime(2026, 12, 15, 9, 0, tzinfo=datetime.UTC)
 COMMITS: list[tuple[list[Path], str]] = []
+MEMBERS_ASKED_FOR: list[str | None] = []  # the members the hooks resolved a setting for
 
 
 def minter() -> Callable[[], str]:
@@ -71,6 +79,7 @@ def record_commit(paths: Sequence[Path], message: str) -> None:
 @pytest.fixture(autouse=True)
 def no_commits_carried_over() -> None:
     COMMITS.clear()
+    MEMBERS_ASKED_FOR.clear()
 
 
 @pytest.fixture(autouse=True)
@@ -323,52 +332,58 @@ def a_thread(name: str, state: str) -> Thread:
     return Thread(name, REQUEST, f"line {name}", "where", state, SESSION)
 
 
-def test_a_manual_compaction_is_refused_once_offering_to_save_open_items_or_compact_without_saving() -> None:
-    found = SessionThreads((SESSION,), (a_thread("t1", NOTED), a_thread("t2", RECORDED)))
-    refused = pre_compact(found, "manual", refused_last=False, offers_saving=True)
+def test_by_default_a_manual_compaction_is_refused_once_offering_the_member_three_choices() -> None:
+    found = SessionThreads((SESSION,), (a_thread("t1", NOTED), a_thread("t2", RECORDED)), MEMBER)
+    refused = pre_compact(found, "manual", refused_last=False, manual_compaction=REFUSE)
     reason = json.loads(refused.stdout)["reason"]
     assert json.loads(refused.stdout)["decision"] == "block" and refused.compaction_refused
     assert "Save open items as threads, then compact" in reason and "Compact without saving" in reason
     assert "line t1" in reason and "line t2" not in reason
-    again = pre_compact(found, "manual", refused_last=True, offers_saving=True)
+    again = pre_compact(found, "manual", refused_last=True, manual_compaction=REFUSE)
     assert not again.compaction_refused
     assert "Open threads: 2" in again.stdout and SESSION in again.stdout and "line t2" in again.stdout
 
 
-def test_the_refusal_says_it_can_be_turned_off_naming_the_setting_its_file_and_its_values() -> None:
-    for found in (SessionThreads((SESSION,), ()), SessionThreads((SESSION,), (a_thread("t1", NOTED),))):
-        reason = json.loads(pre_compact(found, "manual", refused_last=False, offers_saving=True).stdout)["reason"]
-        assert "This refusal can be turned off" in reason
-        assert "`engines.steward.other.manual_compaction_offers_saving_threads` to `false`" in reason
-        assert "`group-configuration.yaml` at the root of the group workspace" in reason
-        assert "`true`, the default, refuses" in reason and "`false` never refuses" in reason
+def test_the_refusal_offers_to_turn_it_off_for_the_member_by_a_command_never_a_file() -> None:
+    known = SessionThreads((SESSION,), (), MEMBER)
+    reason = json.loads(pre_compact(known, "manual", refused_last=False, manual_compaction=REFUSE).stdout)["reason"]
+    assert "This refusal can be turned off for the member. Offer it" in reason
+    assert f"`{SAVE_THEN_COMPACT}`" in reason and f"`{COMPACT_WITHOUT_SAVING}`" in reason and f"`{REFUSE}`" in reason
+    assert f"`task threads -- manual-compaction --set <choice> --member-uuid {MEMBER}`" in reason
+    assert "group-configuration.yaml" not in reason
+    unknown = SessionThreads((SESSION,), ())
+    reason = json.loads(pre_compact(unknown, "manual", refused_last=False, manual_compaction=REFUSE).stdout)["reason"]
+    assert "--member-uuid <the member's UUID>" in reason
 
 
-def test_a_compaction_that_goes_ahead_carries_no_word_of_turning_a_refusal_off() -> None:
+def test_save_then_compact_refuses_once_to_save_open_items_without_asking() -> None:
+    found = SessionThreads((SESSION,), (a_thread("t1", NOTED),), MEMBER)
+    refused = pre_compact(found, "manual", refused_last=False, manual_compaction=SAVE_THEN_COMPACT)
+    reason = json.loads(refused.stdout)["reason"]
+    assert refused.compaction_refused and "save open items as threads, as the member chose" in reason
+    assert "ask the member" not in reason and "line t1" in reason and f"--member-uuid {MEMBER}" in reason
+    assert not pre_compact(found, "manual", refused_last=True, manual_compaction=SAVE_THEN_COMPACT).compaction_refused
+
+
+def test_compact_without_saving_goes_ahead_at_once_with_summary_instructions() -> None:
     found = SessionThreads((SESSION,), (a_thread("t1", NOTED),))
-    for trigger, refused_last, offers_saving in (("manual", True, True), ("manual", False, False), ("auto", False, True)):
-        answer = pre_compact(found, trigger, refused_last=refused_last, offers_saving=offers_saving)
-        assert "turned off" not in answer.stdout
+    answer = pre_compact(found, "manual", refused_last=False, manual_compaction=COMPACT_WITHOUT_SAVING)
+    assert not answer.compaction_refused and "not yet a thread" in answer.stdout and "turned off" not in answer.stdout
 
 
 def test_a_manual_compaction_is_refused_even_with_no_thread_only_noted() -> None:
     """Open items may be ideas not yet noted at all, so the offer is made whatever the threads."""
-    refused = pre_compact(SessionThreads((SESSION,), ()), "manual", refused_last=False, offers_saving=True)
+    refused = pre_compact(SessionThreads((SESSION,), ()), "manual", refused_last=False, manual_compaction=REFUSE)
     assert refused.compaction_refused and "thread(s) only noted:" not in json.loads(refused.stdout)["reason"]
-
-
-def test_with_the_option_off_a_manual_compaction_goes_ahead_with_summary_instructions() -> None:
-    found = SessionThreads((SESSION,), (a_thread("t1", NOTED),))
-    answer = pre_compact(found, "manual", refused_last=False, offers_saving=False)
-    assert not answer.compaction_refused and "not yet a thread" in answer.stdout
 
 
 def test_an_automatic_compaction_is_never_refused_and_a_non_steward_session_is_left_alone() -> None:
     found = SessionThreads((SESSION,), (a_thread("t1", NOTED),))
-    automatic = pre_compact(found, "auto", refused_last=False, offers_saving=True)
-    assert not automatic.compaction_refused and "not yet a thread" in automatic.stdout
-    assert pre_compact(SessionThreads((), ()), "manual", refused_last=False, offers_saving=True).stdout == ""
-    summary = pre_compact(SessionThreads((SESSION,), ()), "manual", refused_last=True, offers_saving=True).stdout
+    for choice in (REFUSE, SAVE_THEN_COMPACT):
+        automatic = pre_compact(found, "auto", refused_last=False, manual_compaction=choice)
+        assert not automatic.compaction_refused and "not yet a thread" in automatic.stdout
+    assert pre_compact(SessionThreads((), ()), "manual", refused_last=False, manual_compaction=REFUSE).stdout == ""
+    summary = pre_compact(SessionThreads((SESSION,), ()), "manual", refused_last=True, manual_compaction=REFUSE).stdout
     assert "Keep each open thread" not in summary
 
 
@@ -380,13 +395,16 @@ def test_after_compaction_the_session_is_told_its_steward_sessions_and_open_thre
     assert after_compaction_context(SessionThreads((), ())) == ""
 
 
-def test_opencode_is_given_the_summary_instructions_as_plain_text_and_never_a_refusal() -> None:
+def test_opencode_is_given_the_summary_instructions_and_its_steward_state_as_plain_text() -> None:
     found = SessionThreads((SESSION,), (a_thread("t1", NOTED), a_thread("t2", CLOSED)))
     instructions = opencode_compaction_instructions(found)
-    assert instructions == pre_compact(found, "auto", refused_last=False, offers_saving=True).stdout
+    assert instructions == pre_compact(found, "auto", refused_last=False, manual_compaction=REFUSE).stdout
     assert SESSION in instructions and "Open threads: 1" in instructions and "line t1" in instructions
     assert "line t2" not in instructions and "decision" not in instructions
-    assert opencode_compaction_instructions(SessionThreads((), ())) == ""
+    state = steward_state(found)
+    assert state == json.loads(after_compaction_context(found))["hookSpecificOutput"]["additionalContext"]
+    assert SESSION in state and "line t1" in state and "line t2" not in state
+    assert opencode_compaction_instructions(SessionThreads((), ())) == "" and steward_state(SessionThreads((), ())) == ""
 
 
 # The command line
@@ -400,7 +418,14 @@ def command_line(tmp_path: Path, log: RoutingLog) -> Callable[..., int]:
     for _ in range(10):
         mint()  # past the identifiers the fixture's log already used
 
-    def run(*argv: str, environment: dict[str, str] | None = None, stdin: str = "", offers_saving: bool = True) -> int:
+    def choice_of(chosen: str) -> Callable[[str | None], str]:
+        def resolve(member_uuid: str | None) -> str:
+            MEMBERS_ASKED_FOR.append(member_uuid)
+            return chosen
+
+        return resolve
+
+    def run(*argv: str, environment: dict[str, str] | None = None, stdin: str = "", manual_compaction: str = REFUSE) -> int:
         return cli.main(
             list(argv),
             now=lambda: NOW,
@@ -409,7 +434,8 @@ def command_line(tmp_path: Path, log: RoutingLog) -> Callable[..., int]:
             root=tmp_path / "steward",
             environment={"CLAUDE_CODE_SESSION_ID": HARNESS} if environment is None else environment,
             stdin=io.StringIO(stdin),
-            offers_saving=lambda: offers_saving,
+            manual_compaction=choice_of(manual_compaction),
+            commit=record_commit,
         )
 
     return run
@@ -459,8 +485,9 @@ def test_the_hooks_answer_from_the_sessions_threads_and_a_failure_is_never_a_blo
     assert "Keep me" in capsys.readouterr().out
     assert command_line("hook", "claude-code-pre-compact", stdin=given) == 0
     assert json.loads(capsys.readouterr().out)["decision"] == "block"
-    assert command_line("hook", "claude-code-pre-compact", stdin=given, offers_saving=False) == 0
+    assert command_line("hook", "claude-code-pre-compact", stdin=given, manual_compaction=COMPACT_WITHOUT_SAVING) == 0
     assert "Keep me" in capsys.readouterr().out
+    assert set(MEMBERS_ASKED_FOR) == {MEMBER}
     assert command_line("hook", "claude-code-session-start", stdin=json.dumps({"session_id": HARNESS, "source": "compact"})) == 0
     assert "Keep me" in json.loads(capsys.readouterr().out)["hookSpecificOutput"]["additionalContext"]
     opencode = json.dumps({"session_id": HARNESS})
@@ -469,7 +496,39 @@ def test_the_hooks_answer_from_the_sessions_threads_and_a_failure_is_never_a_blo
     assert "Keep me" in answered and SESSION in answered
     assert command_line("hook", "opencode-compaction", stdin=json.dumps({"session_id": "unbound"})) == 0
     assert capsys.readouterr().out == ""
+    assert command_line("hook", "opencode-context", stdin=opencode) == 0
+    state = capsys.readouterr().out
+    assert state.startswith("Steward state") and SESSION in state and "Keep me" in state
     assert command_line("hook", "opencode-compaction", stdin="{}") == cli.EXIT_HOOK_FAILED
     assert "opencode-compaction" in capsys.readouterr().err
     assert command_line("hook", "claude-code-pre-compact", stdin="not json") == cli.EXIT_HOOK_FAILED
     assert "claude-code-pre-compact" in capsys.readouterr().err
+
+
+def test_a_member_turns_the_refusal_off_for_themselves_and_this_session_applies_it_at_once(
+    command_line: Callable[..., int], capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    assert command_line("--session-uuid", SESSION, "note", "--request", REQUEST, "--line", "Keep me", "--context", "c") == 0
+    COMMITS.clear()
+    assert command_line("manual-compaction", "--set", COMPACT_WITHOUT_SAVING) == 0
+    assert f"member {MEMBER}: {COMPACT_WITHOUT_SAVING}" in capsys.readouterr().out
+    written = tmp_path / "group-configuration.yaml"
+    assert yaml.safe_load(written.read_text(encoding="utf-8")) == {
+        "members": {MEMBER: {"engines": {"steward": {"other": {"manual_compaction": COMPACT_WITHOUT_SAVING}}}}}
+    }
+    assert [paths for paths, _ in COMMITS] == [[written]]
+    given = json.dumps({"session_id": HARNESS, "trigger": "manual"})
+    assert command_line("hook", "claude-code-pre-compact", stdin=given, manual_compaction=REFUSE) == 0
+    assert "Keep me" in capsys.readouterr().out  # the session's own choice wins before the file is merged
+
+
+def test_setting_the_manual_compaction_refuses_a_value_off_its_list_and_a_session_with_no_request(
+    command_line: Callable[..., int], capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    assert command_line("manual-compaction", "--set", "never", "--member-uuid", MEMBER) == cli.EXIT_REFUSED
+    assert "no request open" in capsys.readouterr().err
+    assert command_line("--session-uuid", SESSION, "note", "--request", REQUEST, "--line", "l", "--context", "c") == 0
+    assert command_line("manual-compaction", "--set", "never") == cli.EXIT_REFUSED
+    assert "not `never`" in capsys.readouterr().err
+    assert not (tmp_path / "group-configuration.yaml").exists()
+    assert command_line("manual-compaction", "--set", REFUSE, environment={}) == cli.EXIT_REFUSED

@@ -21,11 +21,15 @@ from steward_convergence_engine.threads.ledger import Thread, fold_threads, only
 from steward_convergence_engine.threads.operations import DESTINATIONS_REGISTRY, threads_of_sessions
 from steward_convergence_engine.threads.session_bindings import BoundRequestLog, read_binding
 
+OPENED = "request-opened"
+PARTICIPANTS = "participant_member_uuids"
+
 
 @dataclass(frozen=True, slots=True)
 class SessionThreads:
     session_uuids: tuple[str, ...]  # the steward sessions the harness session used, in the order first bound
     threads: tuple[Thread, ...]  # every thread those sessions noted
+    member_uuid: str | None = None  # the one member taking part in every request it used; None when not exactly one
 
 
 def bound_request_logs(root: Path, harness_session: str) -> list[BoundRequestLog]:
@@ -42,11 +46,15 @@ def session_threads(root: Path, harness_session: str) -> SessionThreads:
     bound = bound_request_logs(root, harness_session)
     session_uuids = tuple(dict.fromkeys(entry.session_uuid for entry in bound))
     threads: dict[str, Thread] = {}
+    participants: set[str] = set()
     for request_uuid, log_root in dict.fromkeys((entry.request_uuid, entry.log_root) for entry in bound):
         if not log_root.is_dir():
             raise MalformedRecord(f"the request log of request {request_uuid} is no longer at {log_root}; its threads cannot be read")
-        threads |= fold_threads(event.fields for event in read_events(log_root, request_uuid))
-    return SessionThreads(session_uuids, tuple(threads_of_sessions(list(threads.values()), session_uuids)))
+        events = [event.fields for event in read_events(log_root, request_uuid)]
+        threads |= fold_threads(events)
+        participants |= {str(member) for event in events if event.get("event_kind") == OPENED for member in event.get(PARTICIPANTS) or ()}
+    member_uuid = next(iter(participants)) if len(participants) == 1 else None
+    return SessionThreads(session_uuids, tuple(threads_of_sessions(list(threads.values()), session_uuids)), member_uuid)
 
 
 def record_command(thread: Thread, destinations: Collection[str]) -> str:

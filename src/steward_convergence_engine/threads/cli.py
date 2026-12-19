@@ -17,10 +17,17 @@ from pathlib import Path
 from typing import TextIO
 
 from convergence_engine_kernel.errors import KernelError
+from convergence_engine_kernel.group_configuration.reading import read_group_settings
 from convergence_engine_kernel.identity import mint_time_ordered_uuid
 from convergence_engine_kernel.machine_settings import host_uuid
 
-from steward_convergence_engine.configuration.preferences import read_steward_preferences
+from steward_convergence_engine.configuration.member_settings import write_member_setting
+from steward_convergence_engine.configuration.preferences import (
+    MANUAL_COMPACTION,
+    manual_compaction_in,
+    options_with_the_stewards,
+)
+from steward_convergence_engine.record_commits import CommitRecords, commit_records
 from steward_convergence_engine.routing.group_workspace import RequestLogCheckout, open_request_log
 from steward_convergence_engine.routing.operations import RoutingLog
 from steward_convergence_engine.steward_root import STEWARD_ROOT
@@ -28,8 +35,9 @@ from steward_convergence_engine.threads.compaction import (
     after_compaction_context,
     opencode_compaction_instructions,
     pre_compact,
+    steward_state,
 )
-from steward_convergence_engine.threads.guard import session_threads, threads_listing
+from steward_convergence_engine.threads.guard import bound_request_logs, session_threads, threads_listing
 from steward_convergence_engine.threads.ledger import open_threads_line
 from steward_convergence_engine.threads.operations import (
     RecordedAs,
@@ -46,11 +54,12 @@ from steward_convergence_engine.threads.session_bindings import (
     harness_session_id,
     read_binding,
     remember_compaction_refused,
+    remember_manual_compaction,
 )
 
 EXIT_HOOK_FAILED = 1
 EXIT_REFUSED = 2
-HOOKS = ("claude-code-pre-compact", "claude-code-session-start", "opencode-compaction")
+HOOKS = ("claude-code-pre-compact", "claude-code-session-start", "opencode-compaction", "opencode-context")
 _UNBOUND = (
     f"steward-threads: no harness session variable is set ({', '.join(HARNESS_SESSION_VARIABLES)}), "
     "so the stop guard cannot hold this session to its threads; run steward-threads from the harness's own shell"
@@ -89,31 +98,64 @@ def _parser() -> argparse.ArgumentParser:
 
     commands.add_parser("count", help="the open-threads line a steward reply ends with")
 
+    compaction = commands.add_parser(
+        "manual-compaction", help="set the member's own choice of what a manual compaction does first, for this session at once"
+    )
+    compaction.add_argument("--set", dest="choice", required=True, help="refuse, save-then-compact or compact-without-saving")
+    compaction.add_argument("--member-uuid", default=None, help="the member; by default, the one member of the session's requests")
+
     hook = commands.add_parser("hook", help="a harness hook: reads the hook's input on stdin")
     hook.add_argument("hook", choices=HOOKS)
     return parser
 
 
-def _hook(root: Path, hook: str, stdin: TextIO, offers_saving: Callable[[], bool]) -> int:
-    """Run a compaction hook. A failure is shown to the person and never read as a block."""
+def _hook(root: Path, hook: str, stdin: TextIO, manual_compaction: Callable[[str | None], str]) -> int:
+    """Run a harness hook. A failure is shown to the person and never read as a block."""
     try:
         given = json.load(stdin)
         harness_session = str(given["session_id"])
         found = session_threads(root, harness_session)
         if hook == "claude-code-pre-compact":
-            refused_last = read_binding(root, harness_session).compaction_refused
-            answer = pre_compact(found, str(given.get("trigger", "")), refused_last, offers_saving())
-            if found.session_uuids and answer.compaction_refused != refused_last:
+            binding = read_binding(root, harness_session)
+            chosen = binding.manual_compaction or manual_compaction(found.member_uuid)
+            answer = pre_compact(found, str(given.get("trigger", "")), binding.compaction_refused, chosen)
+            if found.session_uuids and answer.compaction_refused != binding.compaction_refused:
                 remember_compaction_refused(root, harness_session, answer.compaction_refused)
             print(answer.stdout, end="")
         elif hook == "opencode-compaction":
             print(opencode_compaction_instructions(found), end="")
+        elif hook == "opencode-context":
+            print(steward_state(found), end="")
         else:
             print(after_compaction_context(found), end="")
         return 0
     except (KernelError, OSError, ValueError, KeyError, TypeError) as error:
         print(f"steward-threads hook {hook}: {error}", file=sys.stderr)
         return EXIT_HOOK_FAILED
+
+
+def _set_manual_compaction(root: Path, environment: Mapping[str, str], choice: str, member_uuid: str | None, commit: CommitRecords) -> int:
+    """Write the member's own `manual_compaction` on the request's side branch, and apply it to this session at once."""
+    harness_session = harness_session_id(environment)
+    if harness_session is None:
+        print(_UNBOUND, file=sys.stderr)
+        return EXIT_REFUSED
+    bound = bound_request_logs(root, harness_session)
+    member = member_uuid or session_threads(root, harness_session).member_uuid
+    if not bound or member is None:
+        print(
+            "steward-threads: give --member-uuid; this session's requests do not name exactly one member"
+            if bound
+            else "steward-threads: this session has no request open; run it in a steward session that noted a thread",
+            file=sys.stderr,
+        )
+        return EXIT_REFUSED
+    written = write_member_setting(
+        bound[-1].log_root.parent, member, MANUAL_COMPACTION, choice, options_with_the_stewards(STEWARD_ROOT), commit
+    )
+    remember_manual_compaction(root, harness_session, choice)
+    print(f"manual compaction for member {member}: {choice}, applied to this session; committed in {written.name}")
+    return 0
 
 
 def _bind(root: Path, environment: Mapping[str, str], log: RoutingLog, request_uuid: str) -> None:
@@ -132,12 +174,17 @@ def main(
     root: Path = STEWARD_ROOT,
     environment: Mapping[str, str] = os.environ,
     stdin: TextIO = sys.stdin,
-    offers_saving: Callable[[], bool] = lambda: read_steward_preferences(STEWARD_ROOT).manual_compaction_offers_saving_threads,
+    manual_compaction: Callable[[str | None], str] = lambda member_uuid: manual_compaction_in(
+        read_group_settings(STEWARD_ROOT, options_with_the_stewards(STEWARD_ROOT)).configuration, member_uuid
+    ),
+    commit: CommitRecords = commit_records,
 ) -> int:
     arguments = _parser().parse_args(argv)
     if arguments.command == "hook":
-        return _hook(root, arguments.hook, stdin, offers_saving)
+        return _hook(root, arguments.hook, stdin, manual_compaction)
     try:
+        if arguments.command == "manual-compaction":
+            return _set_manual_compaction(root, environment, arguments.choice, arguments.member_uuid, commit)
         if arguments.command == "count" or (arguments.command == "list" and arguments.request is None):
             harness_session = harness_session_id(environment)
             if harness_session is None:
