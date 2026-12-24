@@ -34,7 +34,7 @@ This item is to add two registries to this engine, one for the reasons a run sto
 
 ## Context to Resume
 
-- Found by a sweep of free-text fields across every engine's record kinds on 2026-12-22, confirmed against `origin/main` at 8b31f6f: the pattern (§ Fields by Kind, § A Classified Ask) and the code take both as free text.
+- Found by a sweep of free-text fields across every engine's record kinds on 2026-12-22, confirmed against `origin/main` at 8b31f6f9d5bf53e145d606b732bc779b27eae1ea: the pattern (§ Fields by Kind, § A Classified Ask) and the code take both as free text.
 - The request-log event is a data shape (`pattern:request-log-event`), not a record kind, so its fields are not typed through `record-kinds.yaml`. The registries are this engine's own (`task record -- new registry`), and `steward-route` validates against them when it writes, as it already does for `event_kind` against `registry:request-log-event-kinds`.
 - `run-stopped` may still need room for a few words. One option is a `reason` from the vocabulary plus an optional free-text `note`. Another is the vocabulary value alone. Decide which when the vocabulary is drafted.
 - Keep two other `reason` fields apart. A classified ask's `reason` (why this kind and this engine) and `routing-correction`'s `reason` are explanations, and stay text.
